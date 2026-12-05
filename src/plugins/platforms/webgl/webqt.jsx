@@ -654,6 +654,131 @@ window.onload = function () {
             return gl._isRenderbuffer(d.renderbufferMap[renderbuffer]);
         };
 
+        // The following query functions take remote object ids. Without
+        // translating them back to the local WebGL objects, the calls throw
+        // (parameter is not of the expected WebGL object type). Since the
+        // server waits for their response, such an exception would stall the
+        // whole command processing.
+
+        gl._isBuffer = gl.isBuffer;
+        gl.isBuffer = function(buffer) {
+            var d = contextData[currentContext];
+            var localBuffer = d ? d.bufferMap[buffer] : undefined;
+            return localBuffer ? gl._isBuffer(localBuffer) : false;
+        };
+
+        gl._isFramebuffer = gl.isFramebuffer;
+        gl.isFramebuffer = function(framebuffer) {
+            var d = contextData[currentContext];
+            var localFramebuffer = d ? d.framebufferMap[framebuffer] : undefined;
+            return localFramebuffer ? gl._isFramebuffer(localFramebuffer) : false;
+        };
+
+        gl._isProgram = gl.isProgram;
+        gl.isProgram = function(program) {
+            var d = contextData[currentContext];
+            var localProgram = d ? d.programMap[program] : undefined;
+            return localProgram ? gl._isProgram(localProgram) : false;
+        };
+
+        gl._isShader = gl.isShader;
+        gl.isShader = function(shader) {
+            var d = contextData[currentContext];
+            var localShader = d ? d.shaderMap[shader] : undefined;
+            return localShader ? gl._isShader(localShader) : false;
+        };
+
+        gl._isTexture = gl.isTexture;
+        gl.isTexture = function(texture) {
+            var d = contextData[currentContext];
+            var localTexture = d ? d.textureMap[texture] : undefined;
+            return localTexture ? gl._isTexture(localTexture) : false;
+        };
+
+        // WebGL has no getBufferParameteriv; the equivalent is
+        // getBufferParameter (without the target parameter). Both formal
+        // parameters are declared so that the command deserializer consumes
+        // exactly the parameters sent by the server.
+        gl.getBufferParameteriv = function(target, pname) {
+            return gl.getBufferParameter(pname);
+        };
+
+        // WebGL's readPixels returns undefined, but the server expects a
+        // response (the pixel data). The response channel is JSON text, so
+        // returning raw bytes is not practical. Respond with an empty value
+        // so that the server does not wait forever; callers that rely on the
+        // pixel data (e.g. QtCharts GL series selection) degrade gracefully.
+        gl.readPixels = function(x, y, width, height, format, type) {
+            return "";
+        };
+
+        // The server expects { rtype, rsize, rname } for active attributes
+        // and uniforms. bufSize is sent by the server but not needed here;
+        // it is declared so that the parameter count matches.
+        gl._getActiveAttrib = gl.getActiveAttrib;
+        gl.getActiveAttrib = function(program, index, bufSize) {
+            var d = contextData[currentContext];
+            var localProgram = d ? d.programMap[program] : undefined;
+            if (!localProgram)
+                return { };
+            var info = gl._getActiveAttrib(localProgram, index);
+            if (!info)
+                return { };
+            return { "rtype": info.type, "rsize": info.size, "rname": info.name };
+        };
+
+        gl._getActiveUniform = gl.getActiveUniform;
+        gl.getActiveUniform = function(program, index, bufSize) {
+            var d = contextData[currentContext];
+            var localProgram = d ? d.programMap[program] : undefined;
+            if (!localProgram)
+                return { };
+            var info = gl._getActiveUniform(localProgram, index);
+            if (!info)
+                return { };
+            return { "rtype": info.type, "rsize": info.size, "rname": info.name };
+        };
+
+        // The functions below are listed in commandsNeedingResponse but have
+        // no client implementation under the name the server uses (WebGL
+        // names differ, e.g. there is no getTexParameteriv). Calling them
+        // threw a TypeError and - because the server waits for a response -
+        // killed the whole command queue. Provide the missing mappings.
+
+        gl.getTexParameterfv = function(target, pname) {
+            return gl.getTexParameter(pname);
+        };
+
+        gl.getTexParameteriv = function(target, pname) {
+            return gl.getTexParameter(pname);
+        };
+
+        gl.getFramebufferAttachmentParameteriv = function(target, attachment, pname) {
+            return gl.getFramebufferAttachmentParameter(target, attachment, pname);
+        };
+
+        gl.getRenderbufferParameteriv = function(target, pname) {
+            return gl.getRenderbufferParameter(target, pname);
+        };
+
+        gl.getUniformfv = function(program, location) {
+            var d = contextData[currentContext];
+            return gl.getUniform(d.programMap[program], d.uniformLocationMap[location]);
+        };
+
+        gl.getUniformiv = function(program, location) {
+            var d = contextData[currentContext];
+            return gl.getUniform(d.programMap[program], d.uniformLocationMap[location]);
+        };
+
+        gl.getVertexAttribfv = function(index, pname) {
+            return gl.getVertexAttrib(index, pname);
+        };
+
+        gl.getVertexAttribiv = function(index, pname) {
+            return gl.getVertexAttrib(index, pname);
+        };
+
         gl._linkProgram = gl.linkProgram;
         gl.linkProgram = function(program) {
             var d = contextData[currentContext];
@@ -857,7 +982,24 @@ window.onload = function () {
         "getVertexAttribiv": undefined,
         "getShaderSource": undefined,
         "getShaderInfoLog": undefined,
-        "isRenderbuffer": undefined
+        "isRenderbuffer": undefined,
+        // The functions below are blocking on the server side (the server
+        // waits for their response), but were missing here. Their command id
+        // was not parsed, so they were never executed promptly and the server
+        // waited forever for a response that was never sent - desynchronizing
+        // the command stream and hanging the render thread. QtCharts triggers
+        // several of these (e.g. readPixels for series selection on mouse
+        // events), which is why chart interaction froze the remote.
+        "getActiveAttrib": undefined,
+        "getActiveUniform": undefined,
+        "getBufferParameteriv": undefined,
+        "isBuffer": undefined,
+        "isEnabled": undefined,
+        "isFramebuffer": undefined,
+        "isProgram": undefined,
+        "isShader": undefined,
+        "isTexture": undefined,
+        "readPixels": undefined
     };
 
     var ensureContextData = function (context) {
@@ -899,6 +1041,10 @@ window.onload = function () {
 
     var execGL = function (context) {
         var d = contextData[context];
+        if (!d) {
+            console.error("execGL: no context data for context " + context);
+            return;
+        }
         if (DEBUG)
             console.log("executing " + d.glCommands.length + " commands");
         while (d.glCommands.length) {
@@ -916,7 +1062,19 @@ window.onload = function () {
                 }
                 console.log("Calling: gl." + obj.function, parameters);
             }
-            var response = gl[obj.function].apply(gl, obj.parameters);
+            var response;
+            try {
+                response = gl[obj.function].apply(gl, obj.parameters);
+            } catch (e) {
+                // A single failing command (e.g. an unsupported parameter
+                // value) must not kill the whole queue. If the server waits
+                // for a response to this command, send a fallback value so
+                // that it does not hang forever.
+                console.error("Exception while executing gl." + obj.function + ": " + e);
+                if (obj.id !== undefined)
+                    sendResponse(obj.id, 0);
+                continue;
+            }
             if (response !== undefined)
                 sendResponse(obj.id, response);
         }
@@ -1024,7 +1182,7 @@ window.onload = function () {
             }
         } else if (obj.function === "swapBuffers") {
             var data =  windowData[currentWindowId];
-            if (data.loadingCanvas) {
+            if (data && data.loadingCanvas) {
                 var body = document.getElementsByTagName("body")[0];
                 clearInterval(data.loadingCanvas.timerId);
                 body.removeChild(data.loadingCanvas);
@@ -1057,8 +1215,15 @@ window.onload = function () {
         // since eglSwapBuffers is not the only command that expects a response,
         // but is more efficient than issuing everything from here.
         var d = contextData[currentContext];
-        if (d)
+        if (d) {
             d.glCommands.push(obj);
+        } else if (obj.function in commandsNeedingResponse && obj.id !== undefined) {
+            // Without context data the command can neither be queued nor
+            // executed. If the server waits for a response to this command,
+            // send a fallback value so that it does not hang forever.
+            console.error("Dropping command gl." + obj.function + ": no context data");
+            sendResponse(obj.id, 0);
+        }
         if (obj.function in commandsNeedingResponse)
             execGL(currentContext);
     };
