@@ -445,10 +445,15 @@ window.onload = function () {
             d.shaderMap[id].source = "";
         };
 
-        gl.deleteBuffers = function(n) {
+        // The server sends the list of remote ids to delete (chunked);
+        // translate them to the local WebGL buffers. Previously this
+        // wrapper declared only one parameter while the server sent two,
+        // which desynchronized the parameter parsing ("Invalid magic"/
+        // "Invalid buffer") and deleted nothing.
+        gl.deleteBuffers = function(buffers) {
             var d = contextData[currentContext];
-            for (var i = 0; i < n; ++i)
-                gl.deleteBuffer(d.bufferMap[arguments[1 +i]]);
+            for (var i = 0; i < buffers.length; ++i)
+                gl.deleteBuffer(d.bufferMap[buffers[i]]);
         };
 
         gl.deleteFramebuffers = function(framebuffers) {

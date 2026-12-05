@@ -454,6 +454,25 @@ inline int postEvent(Ts&&... arguments)
 // websocket serializer writes list lengths as quint8, so id lists are
 // chunked to stay below that limit.
 template<const GLFunction *Function>
+static void postChunkedIdList(const GLuint *ids, int n)
+{
+    for (int start = 0; start < n; start += 200) {
+        const int count = qMin(200, n - start);
+        QVariantList chunk;
+        chunk.reserve(count);
+        for (int i = 0; i < count; ++i)
+            chunk.append(ids[start + i]);
+        auto event = createEventImpl<Function>(false);
+        if (!event) {
+            qCWarning(lc, "Failed to post %s: no connection", Function->localName);
+            return;
+        }
+        event->add(chunk);
+        postEventImpl(event);
+    }
+}
+
+template<const GLFunction *Function>
 static void postIdListEvents(GLuint &nextId, int n, GLuint *ids)
 {
     if (n <= 0)
@@ -702,7 +721,12 @@ QWEBGL_FUNCTION_POSTEVENT(cullFace, glCullFace,
 QWEBGL_FUNCTION(deleteBuffers, void, glDeleteBuffers,
                 (GLsizei) n, (const GLuint *) buffers)
 {
-    postEvent<&deleteBuffers>(n, qMakePair(buffers, n));
+    // Send the ids as a list, like the other glDelete* calls. Previously
+    // n and the id list were sent as two parameters, but the client wrapper
+    // declared only one parameter: the client then read the parameter count
+    // from the wrong offset ("Invalid magic"/"Invalid buffer") and never
+    // deleted anything.
+    postChunkedIdList<&deleteBuffers>(buffers, n);
     for (int i = 0; i < n; ++i) {
         if (currentContextData()->boundArrayBuffer == buffers[i])
             currentContextData()->boundArrayBuffer = 0;
