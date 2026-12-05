@@ -100,6 +100,15 @@ struct ContextData {
     PixelStorageModes pixelStorage;
     QMap<GLenum, QVariant> cachedParameters;
     bool defaultsWaited = false; // the default context parameters were awaited at least once
+    // Object ids are allocated server-side so that creation calls do not
+    // need a blocking round-trip to the browser; the allocated ids are
+    // sent to the browser with the (non-blocking) creation command.
+    GLuint nextBufferId = 1;
+    GLuint nextFramebufferId = 1;
+    GLuint nextRenderbufferId = 1;
+    GLuint nextProgramId = 1;
+    GLuint nextShaderId = 1;
+    GLuint nextTextureId = 1;
     QSet<QByteArray> stringCache;
 };
 
@@ -439,6 +448,38 @@ inline int postEvent(Ts&&... arguments)
     return postEventImpl<Function>(false, arguments...);
 }
 
+// The glGen*/glCreate* calls used to block on a round-trip to the browser,
+// which allocated the object ids. The ids are now allocated server-side and
+// sent to the browser with the (non-blocking) creation command. The
+// websocket serializer writes list lengths as quint8, so id lists are
+// chunked to stay below that limit.
+template<const GLFunction *Function>
+static void postIdListEvents(GLuint &nextId, int n, GLuint *ids)
+{
+    if (n <= 0)
+        return;
+    int written = 0;
+    while (written < n) {
+        const int count = qMin(200, n - written);
+        QVariantList chunk;
+        chunk.reserve(count);
+        for (int i = 0; i < count; ++i)
+            chunk.append(nextId++);
+        auto event = createEventImpl<Function>(false);
+        if (!event) {
+            qCWarning(lc, "Failed to post %s: no connection", Function->localName);
+            return;
+        }
+        event->add(chunk);
+        postEventImpl(event);
+        if (ids) {
+            for (int i = 0; i < count; ++i)
+                ids[written + i] = chunk.at(i).toUInt();
+        }
+        written += count;
+    }
+}
+
 template<const GLFunction *Function, class ReturnType, class...Ts>
 static ReturnType postEventAndQuery(ReturnType defaultValue,
                                     Ts&&... arguments)
@@ -642,13 +683,17 @@ QWEBGL_FUNCTION_POSTEVENT(copyTexSubImage2D, glCopyTexSubImage2D,
 
 QWEBGL_FUNCTION_NO_PARAMS(createProgram, GLuint, glCreateProgram)
 {
-    return postEventAndQuery<&createProgram>(0u);
+    const GLuint id = currentContextData()->nextProgramId++;
+    postEvent<&createProgram>(id);
+    return id;
 }
 
 QWEBGL_FUNCTION(createShader, GLuint, glCreateShader,
                 (GLenum) type)
 {
-    return postEventAndQuery<&createShader>(0u, type);
+    const GLuint id = currentContextData()->nextShaderId++;
+    postEvent<&createShader>(type, id);
+    return id;
 }
 
 QWEBGL_FUNCTION_POSTEVENT(cullFace, glCullFace,
@@ -772,41 +817,25 @@ QWEBGL_FUNCTION_POSTEVENT(frontFace, glFrontFace,
 QWEBGL_FUNCTION(genBuffers, void, glGenBuffers,
                 (GLsizei) n, (GLuint *) buffers)
 {
-    const auto values = postEventAndQuery<&genBuffers>(QVariantList(), n);
-    if (values.size() != n)
-        qCWarning(lc, "Failed to create buffers");
-    for (int i = 0; i < qMin(n, values.size()); ++i)
-        buffers[i] = values.at(i).toUInt();
+    postIdListEvents<&genBuffers>(currentContextData()->nextBufferId, n, buffers);
 }
 
 QWEBGL_FUNCTION(genFramebuffers, void, glGenFramebuffers,
                 (GLsizei) n, (GLuint *) framebuffers)
 {
-    const auto values = postEventAndQuery<&genFramebuffers>(QVariantList(), n);
-    if (values.size() != n)
-        qCWarning(lc, "Failed to create framebuffers");
-    for (int i = 0; i < qMin(n, values.size()); ++i)
-        framebuffers[i] = values.at(i).toUInt();
+    postIdListEvents<&genFramebuffers>(currentContextData()->nextFramebufferId, n, framebuffers);
 }
 
 QWEBGL_FUNCTION(genRenderbuffers, void, glGenRenderbuffers,
                 (GLsizei) n, (GLuint *) renderbuffers)
 {
-    const auto values = postEventAndQuery<&genRenderbuffers>(QVariantList(), n);
-    if (values.size() != n)
-        qCWarning(lc, "Failed to create render buffers");
-    for (int i = 0; i < qMin(n, values.size()); ++i)
-        renderbuffers[i] = values.at(i).toUInt();
+    postIdListEvents<&genRenderbuffers>(currentContextData()->nextRenderbufferId, n, renderbuffers);
 }
 
 QWEBGL_FUNCTION(genTextures, void, glGenTextures,
                 (GLsizei) n, (GLuint *) textures)
 {
-    const auto values = postEventAndQuery<&genTextures>(QVariantList(), n);
-    if (values.size() != n)
-        qCWarning(lc, "Failed to create textures");
-    for (int i = 0; i < qMin(n, values.size()); ++i)
-        textures[i] = values.at(i).toUInt();
+    postIdListEvents<&genTextures>(currentContextData()->nextTextureId, n, textures);
 }
 
 QWEBGL_FUNCTION_POSTEVENT(generateMipmap, glGenerateMipmap,

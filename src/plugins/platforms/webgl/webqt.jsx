@@ -427,24 +427,22 @@ window.onload = function () {
             gl._compileShader(d.shaderMap[remoteShader].shader);
         };
 
+        // The object ids for create*/gen* are allocated server-side and sent
+        // with the command; these wrappers only create the local WebGL
+        // objects for the server-provided ids. The number of declared
+        // parameters must match what the server sends (see handleBinaryMessage).
         gl._createProgram = gl.createProgram;
-        gl.createProgram = function() {
+        gl.createProgram = function(id) {
             var d = contextData[currentContext];
-            var remoteProgram = d.nextProgramId++;
-            var localProgram = gl._createProgram();
-            d.programMap[remoteProgram] = localProgram;
-            return remoteProgram;
+            d.programMap[id] = gl._createProgram();
         };
 
         gl._createShader = gl.createShader;
-        gl.createShader = function(type) {
+        gl.createShader = function(type, id) {
             var d = contextData[currentContext];
-            var remoteShader = d.nextShaderId++;
-            var localShader = gl._createShader(type);
-            d.shaderMap[remoteShader] = { };
-            d.shaderMap[remoteShader].shader = localShader;
-            d.shaderMap[remoteShader].source = "";
-            return remoteShader;
+            d.shaderMap[id] = { };
+            d.shaderMap[id].shader = gl._createShader(type);
+            d.shaderMap[id].source = "";
         };
 
         gl.deleteBuffers = function(n) {
@@ -511,40 +509,25 @@ window.onload = function () {
                                         d.renderbufferMap[renderbuffer]);
         };
 
-        gl.genBuffers = function(n) {
+        // The server allocates the ids; these wrappers receive the list of
+        // server-provided ids (chunked, see postIdListEvents on the server)
+        // and only create the local WebGL objects.
+        gl.genBuffers = function(buffers) {
             var d = contextData[currentContext];
-            var data = [];
-            for (var i = 0; i < n; ++i) {
-                var remoteBuf = d.nextBufferId++;
-                var localBuf = gl.createBuffer();
-                data.push(remoteBuf);
-                d.bufferMap[remoteBuf] = localBuf;
-            }
-            return data;
+            for (var i = 0; i < buffers.length; ++i)
+                d.bufferMap[buffers[i]] = gl.createBuffer();
         };
 
-        gl.genFramebuffers = function(n) {
+        gl.genFramebuffers = function(framebuffers) {
             var d = contextData[currentContext];
-            var data = [];
-            for (var i = 0; i < n; ++i) {
-                var remoteFramebuffer = d.nextFramebufferId++;
-                var localFramebuffer = gl.createFramebuffer();
-                d.framebufferMap[remoteFramebuffer] = localFramebuffer;
-                data.push(remoteFramebuffer);
-            }
-            return data;
+            for (var i = 0; i < framebuffers.length; ++i)
+                d.framebufferMap[framebuffers[i]] = gl.createFramebuffer();
         };
 
-        gl.genRenderbuffers = function(n) {
+        gl.genRenderbuffers = function(renderbuffers) {
             var d = contextData[currentContext];
-            var data = [];
-            for (var i = 0; i < n; ++i) {
-                var remoteRenderBuffer = d.nextRenderBufferId++;
-                var localRenderBuffer = gl.createRenderbuffer();
-                d.renderbufferMap[remoteRenderBuffer] = localRenderBuffer;
-                data.push(remoteRenderBuffer);
-            }
-            return data;
+            for (var i = 0; i < renderbuffers.length; ++i)
+                d.renderbufferMap[renderbuffers[i]] = gl.createRenderbuffer();
         };
 
         gl.getAttachedShaders = function(program, maxCount) {
@@ -628,16 +611,10 @@ window.onload = function () {
             }
         };
 
-        gl.genTextures = function(n) {
+        gl.genTextures = function(textures) {
             var d = contextData[currentContext];
-            var data = [];
-            for (var i = 0; i < n; ++i) {
-                var remoteTexture = d.nextTextureId++;
-                var localTexture = gl.createTexture();
-                d.textureMap[remoteTexture] = localTexture;
-                data.push(remoteTexture);
-            }
-            return data;
+            for (var i = 0; i < textures.length; ++i)
+                d.textureMap[textures[i]] = gl.createTexture();
         };
 
         gl._framebufferTexture2D = gl.framebufferTexture2D;
@@ -954,12 +931,12 @@ window.onload = function () {
     var commandsNeedingResponse = {
         "swapBuffers": undefined,
         "checkFramebufferStatus": undefined,
-        "createProgram": undefined,
-        "createShader": undefined,
-        "genBuffers": undefined,
-        "genFramebuffers": undefined,
-        "genRenderbuffers": undefined,
-        "genTextures": undefined,
+        // createProgram, createShader, genBuffers, genFramebuffers,
+        // genRenderbuffers and genTextures are NOT listed here anymore:
+        // the object ids are now allocated server-side and sent with the
+        // (non-blocking) creation command, so the server no longer waits
+        // for a response. Parsing a command id for them would desynchronize
+        // the command stream.
         "getAttachedShaders": undefined,
         "getAttribLocation": undefined,
         "getBooleanv": undefined,
@@ -1015,12 +992,6 @@ window.onload = function () {
                 bufferMap: { },
                 uniformLocationMap: { },
                 nextLocation: 1,
-                nextBufferId: 1,
-                nextProgramId: 1,
-                nextShaderId: 1,
-                nextFramebufferId: 1,
-                nextRenderBufferId: 1,
-                nextTextureId: 1,
                 pendingBinary: [],
                 drawArrayBuf: null,
                 drawArrayBufSize: 0,
