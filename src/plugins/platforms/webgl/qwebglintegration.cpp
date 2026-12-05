@@ -467,9 +467,16 @@ void QWebGLIntegrationPrivate::handleGlResponse(const QJsonObject &object)
     QMutexLocker locker(&waitMutex);
     const auto id = object["id"];
     const auto value = object["value"].toVariant();
-    Q_ASSERT(pendingResponses.contains(id.toInt()));
-    receivedResponses.insert(id.toInt(), value);
-    pendingResponses.removeOne(id.toInt());
+    const int responseId = id.toInt();
+    if (!pendingResponses.contains(responseId)) {
+        // Stale or unknown response, e.g. the corresponding GL call already
+        // timed out, or the browser lost sync and answered with a wrong id.
+        // Ignore it instead of tripping an assert and polluting the map.
+        qCWarning(lcWebGL, "Ignoring stale or unknown gl_response for id %d", responseId);
+        return;
+    }
+    receivedResponses.insert(responseId, value);
+    pendingResponses.removeOne(responseId);
     waitCondition.wakeAll();
 }
 

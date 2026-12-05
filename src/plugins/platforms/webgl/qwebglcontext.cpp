@@ -36,6 +36,8 @@
 #include "qwebglwindow.h"
 #include "qwebglwindow_p.h"
 
+#include <QtCore/qbytearray.h>
+#include <QtCore/qelapsedtimer.h>
 #include <QtCore/qhash.h>
 #include <QtCore/qpair.h>
 #include <QtCore/qrect.h>
@@ -97,6 +99,7 @@ struct ContextData {
     QHash<GLuint, QImage> images;
     PixelStorageModes pixelStorage;
     QMap<GLenum, QVariant> cachedParameters;
+    bool defaultsWaited = false; // the default context parameters were awaited at least once
     QSet<QByteArray> stringCache;
 };
 
@@ -189,6 +192,24 @@ static void unlockMutex()
 {
     auto mutex = QWebGLIntegrationPrivate::instance()->webSocketServer->mutex();
     mutex->unlock();
+}
+
+// Time in milliseconds after which a blocking GL call gives up waiting for
+// the browser's response. Without such a limit, a lost or desynchronized
+// response blocks the render thread forever and freezes the whole GUI.
+// Configurable via QT_WEBGL_GL_RESPONSE_TIMEOUT_MS; a value <= 0 disables
+// the timeout again.
+static int glResponseTimeoutMs()
+{
+    static const int timeout = [] {
+        const QByteArray env = qgetenv("QT_WEBGL_GL_RESPONSE_TIMEOUT_MS");
+        if (env.isEmpty())
+            return 5000;
+        bool ok = false;
+        const int value = env.toInt(&ok);
+        return ok ? value : 5000;
+    }();
+    return timeout;
 }
 
 static int elementSize(GLenum type)
@@ -1495,10 +1516,22 @@ void QWebGLContext::swapBuffers(QPlatformSurface *surface)
     auto event = createEvent(QStringLiteral("swapBuffers"), true);
     if (!event)
         return;
+    const int eventId = event->id();
     lockMutex();
     QCoreApplication::postEvent(QWebGLIntegrationPrivate::instance()->webSocketServer, event);
     waitCondition(1000);
     unlockMutex();
+    // The response to a swapBuffers call is never retrieved via queryValue(),
+    // so discard it here; otherwise waitingIds and receivedResponses would
+    // each grow by one entry per frame. A response arriving after this point
+    // is treated as stale by handleGlResponse() and dropped as well.
+    QWebGLContextPrivate::waitingIds.remove(eventId);
+    {
+        auto integrationPrivate = QWebGLIntegrationPrivate::instance();
+        QMutexLocker locker(&integrationPrivate->waitMutex);
+        integrationPrivate->receivedResponses.remove(eventId);
+        integrationPrivate->pendingResponses.removeAll(eventId);
+    }
 }
 
 bool QWebGLContext::makeCurrent(QPlatformSurface *surface)
@@ -1521,15 +1554,28 @@ bool QWebGLContext::makeCurrent(QPlatformSurface *surface)
     event->addInt(d->id);
     if (surface->surface()->surfaceClass() == QSurface::Window) {
         auto window = static_cast<QWebGLWindow *>(surface);
-        if (s_contextData[id()].cachedParameters.isEmpty()) {
+        // Wait for the browser's default context parameters at most once:
+        // get_future() may only be called once per promise, and a browser
+        // that never sends them must not block makeCurrent() forever.
+        if (s_contextData[id()].cachedParameters.isEmpty() && !s_contextData[id()].defaultsWaited) {
+            s_contextData[id()].defaultsWaited = true;
             auto future = window->d_func()->defaults.get_future();
+            const int timeoutMs = glResponseTimeoutMs();
+            QElapsedTimer elapsed;
+            elapsed.start();
             std::future_status status = std::future_status::timeout;
             while (status == std::future_status::timeout) {
                 if (!QWebGLIntegrationPrivate::instance()->findClientData(surface))
                     return false;
+                if (timeoutMs > 0 && elapsed.elapsed() > timeoutMs) {
+                    qCWarning(lc, "Timeout after %d ms waiting for the default context parameters"
+                                  " - continuing without them", timeoutMs);
+                    break;
+                }
                 status = future.wait_for(std::chrono::milliseconds(100));
             }
-            s_contextData[id()].cachedParameters  = future.get();
+            if (status == std::future_status::ready)
+                s_contextData[id()].cachedParameters  = future.get();
         }
         event->addInt(window->window()->width());
         event->addInt(window->window()->height());
@@ -1604,6 +1650,10 @@ QVariant QWebGLContext::queryValue(int id)
         return QWebGLIntegrationPrivate::instance()->webSocketServer->queryValue(id);
     };
 
+    const int timeoutMs = glResponseTimeoutMs();
+    QElapsedTimer elapsed;
+    elapsed.start();
+
     const auto handle = static_cast<QWebGLContext *>(currentContext()->context()->handle());
     QVariant variant = queryValue(id);
     while (variant.isNull()) {
@@ -1612,6 +1662,19 @@ QVariant QWebGLContext::queryValue(int id)
         if (!clientData || !clientData->socket
                 || clientData->socket->state() != QAbstractSocket::ConnectedState)
             return QVariant();
+        if (timeoutMs > 0 && elapsed.elapsed() > timeoutMs) {
+            // The browser did not respond, e.g. because it got out of sync
+            // or is stuck. Do not block the render thread forever: give up
+            // and let the caller fall back to the default value.
+            qCWarning(lc, "Timeout after %d ms waiting for the response to GL call id %d - giving up",
+                      timeoutMs, id);
+            QWebGLContextPrivate::waitingIds.remove(id);
+            {
+                QMutexLocker locker(&integrationPrivate->waitMutex);
+                integrationPrivate->pendingResponses.removeAll(id);
+            }
+            return QVariant();
+        }
         variant = queryValue(id);
     }
     QWebGLContextPrivate::waitingIds.remove(id);
