@@ -42,6 +42,12 @@ window.onload = function () {
     var CONNECT_SERIAL = 666;
     var gl;
     var startTime = new Date();
+    // Event timestamps sent to the server must fit into a 32-bit unsigned
+    // long: on 32-bit targets (e.g. ARM) epoch milliseconds overflow and are
+    // silently truncated to 0 by QString::toULong(), which breaks Qt's
+    // double-click detection (every event looks like it happened at the same
+    // time). Send small timestamps relative to page load instead.
+    var eventTimeBase = Date.now();
     // There is no way to get proper vsync since we have no idea when the real
     // swap happens under the hood. What we can do is to delay the response for
     // the eglSwapBuffer call, i.e. block the client for the given number of
@@ -212,7 +218,7 @@ window.onload = function () {
             var object = { "type": "mouse",
                 "buttons": buttons,
                 "layerX": layerX, "layerY": layerY, "clientX": clientX, "clientY": clientY,
-                "time": new Date().getTime().toString(),
+                "time": String(Date.now() - eventTimeBase),
                 "name": name
             };
             sendObject(object);
@@ -266,7 +272,7 @@ window.onload = function () {
                     "layerX": event.layerX, "layerY": event.layerY,
                     "clientX": event.clientX, "clientY": event.clientY,
                     "deltaX": event.deltaX, "deltaY": deltaY, "deltaZ": event.deltaZ,
-                    "time": new Date().getTime(),
+                    "time": Date.now() - eventTimeBase,
                     "name": name
                 };
                 sendObject(object);
@@ -285,7 +291,7 @@ window.onload = function () {
             var object = {
                 "type": "touch",
                 "name": name,
-                "time": new Date().getTime().toString(),
+                "time": String(Date.now() - eventTimeBase),
                 "event": event.type,
                 "changedTouches": [],
                 "stationaryTouches": [],
@@ -1329,7 +1335,7 @@ window.onload = function () {
                 "string": String.fromCharCode(event.which ||
                                                event.keyCode),
                 "keyCode": event.keyCode, "charCode": event.charCode, "code": event.code,
-                "time": new Date().getTime(),
+                "time": Date.now() - eventTimeBase,
             };
             sendObject(object);
         }
