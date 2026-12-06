@@ -251,8 +251,14 @@ void QWebGLWebSocketServer::flushSocketGlCommands(QWebSocket *socket)
         d->pendingGlCommands.erase(it);
         return;
     }
-    if (!it->isEmpty())
-        socket->sendBinaryMessage(it->take());
+    if (!it->isEmpty()) {
+        // QByteArray is implicitly shared, so this is a refcount bump rather
+        // than a copy; clear() releases our reference and the payload stays
+        // alive until sendBinaryMessage() is done with it.
+        const QByteArray payload = *it;
+        it->clear();
+        socket->sendBinaryMessage(payload);
+    }
     if (it->isEmpty())
         d->pendingGlCommands.erase(it);
 }
