@@ -78,13 +78,8 @@ private slots:
     void onNewConnection();
     void onDisconnect();
     void onTextMessageReceived(const QString &message);
-    // Send all buffered GL commands to their sockets as single messages.
-    void flushPendingGlCommands();
 
 private:
-    void queueGlCommand(QWebSocket *socket, const QVariantMap &values);
-    void flushSocketGlCommands(QWebSocket *socket);
-
     Q_DISABLE_COPY(QWebGLWebSocketServer)
     Q_DECLARE_PRIVATE(QWebGLWebSocketServer)
     QScopedPointer<QWebGLWebSocketServerPrivate> d_ptr;

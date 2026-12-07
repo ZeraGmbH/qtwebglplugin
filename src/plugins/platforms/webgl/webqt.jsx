@@ -1067,16 +1067,25 @@ window.onload = function () {
     };
 
     var handleBinaryMessage = function (event) {
-        // The server batches GL commands: one message contains a sequence of
-        // length-prefixed records [quint32 recordSize][record], where a
-        // record is a function index, an optional response id, the
-        // parameters and the end-of-record magic. Parse and dispatch them
-        // in order.
         var view = new DataView(event.data);
-        var byteLength = event.data.byteLength;
         var offset = 0;
-        function deserialize(container, count, recordEnd) {
-            for (var i = 0; count != null ? i < count : offset + 4 < recordEnd; ++i) {
+        var obj = { "parameters": [] };
+        obj.function = supportedFunctions[view.getUint8(offset)];
+        offset += 1;
+        if (obj.function in commandsNeedingResponse) {
+            obj.id = view.getUint32(offset);
+            offset += 4;
+        }
+        if (obj.function === "makeCurrent")
+            obj.parameterCount = 4;
+        else if (obj.function === "swapBuffers")
+            obj.parameterCount = 0;
+        else if (obj.function == "drawArrays")
+            obj.parameterCount = null; // glDrawArrays has a variable number of arguments
+        else
+            obj.parameterCount = gl[obj.function].length;
+        function deserialize(container, count) {
+            for (var i = 0; count != null ? i < count : offset + 4 < event.data.byteLength; ++i) {
                 var character = view.getUint8(offset);
                 offset += 1;
                 var parameterType = String.fromCharCode(character);
@@ -1111,110 +1120,72 @@ window.onload = function () {
                 } else if (parameterType === 'n') {
                     container.push(null);
                 } else if (parameterType === 'a') {
-                    var listSize = view.getUint8(offset);
+                    var dataSize = view.getUint8(offset);
                     offset += 1;
-                    deserialize(container[container.push([]) - 1], listSize, recordEnd);
+                    deserialize(container[container.push([]) - 1], dataSize);
                 } else {
                     console.error("Unsupported type :" + character);
                 }
             }
         }
-        while (offset < byteLength) {
-            if (offset + 4 > byteLength) {
-                console.error("Invalid buffer");
-                break;
-            }
-            var recordSize = view.getUint32(offset);
-            offset += 4;
-            if (recordSize === 0 || offset + recordSize > byteLength) {
-                console.error("Invalid record size: " + recordSize);
-                break;
-            }
-            var recordEnd = offset + recordSize;
-            try {
-                var obj = { "parameters": [] };
-                obj.function = supportedFunctions[view.getUint8(offset)];
-                offset += 1;
-                if (obj.function in commandsNeedingResponse) {
-                    obj.id = view.getUint32(offset);
-                    offset += 4;
-                }
-                if (obj.function === "makeCurrent")
-                    obj.parameterCount = 4;
-                else if (obj.function === "swapBuffers")
-                    obj.parameterCount = 0;
-                else if (obj.function == "drawArrays")
-                    obj.parameterCount = null; // glDrawArrays has a variable number of arguments
-                else
-                    obj.parameterCount = gl[obj.function].length;
-                deserialize(obj.parameters, obj.parameterCount, recordEnd);
-                var magic = view.getUint32(offset);
-                if (magic !== 0xbaadf00d) // sentinel expected at end of record
-                    console.error('Invalid magic');
-                offset += 4;
-                if (offset !== recordEnd)
-                    console.error("Invalid buffer");
+        deserialize(obj.parameters, obj.parameterCount);
+        var magic = view.getUint32(offset);
+        if (magic !== 0xbaadf00d) // sentinel expected at end of buffer
+            console.error('Invalid magic');
+        offset += 4;
+        if (offset !== event.data.byteLength)
+            console.error("Invalid buffer");
 
-                if (!("function" in obj)) {
-                    console.error("Function not found");
-                } else if (obj.function === "makeCurrent") {
-                    var winId = obj.parameters[3];
-                    if (winId in windowData) {
-                        canvas = windowData[winId].canvas;
-                        canvas.width = canvas.style.width = obj.parameters[1];
-                        canvas.height = canvas.style.height = obj.parameters[2];
-                        gl = windowData[winId].gl;
-                        currentWindowId = winId;
-                        currentContext = obj.parameters[0];
-                        if (currentContext)
-                            ensureContextData(currentContext);
-                        if (DEBUG) {
-                            console.log("Current context is now " + currentContext);
-                            var d = contextData[currentContext];
-                            if (d.glConstants === undefined) {
-                                d.glConstants = {};
-                                for (var key in gl) {
-                                    if (typeof gl[key] === 'number') {
-                                        d.glConstants[gl[key]] = 'gl.' + key;
-                                    }
-                                }
+        if (!("function" in obj)) {
+            console.error("Function not found");
+        } else if (obj.function === "makeCurrent") {
+            var winId = obj.parameters[3];
+            if (winId in windowData) {
+                canvas = windowData[winId].canvas;
+                canvas.width = canvas.style.width = obj.parameters[1];
+                canvas.height = canvas.style.height = obj.parameters[2];
+                gl = windowData[winId].gl;
+                currentWindowId = winId;
+                currentContext = obj.parameters[0];
+                if (currentContext)
+                    ensureContextData(currentContext);
+                if (DEBUG) {
+                    console.log("Current context is now " + currentContext);
+                    var d = contextData[currentContext];
+                    if (d.glConstants === undefined) {
+                        d.glConstants = {};
+                        for (var key in gl) {
+                            if (typeof gl[key] === 'number') {
+                                d.glConstants[gl[key]] = 'gl.' + key;
                             }
                         }
                     }
-                } else if (obj.function === "swapBuffers") {
-                    var data =  windowData[currentWindowId];
-                    if (data && data.loadingCanvas) {
-                        var body = document.getElementsByTagName("body")[0];
-                        clearInterval(data.loadingCanvas.timerId);
-                        body.removeChild(data.loadingCanvas);
-                        data.loadingCanvas = undefined;
-                    }
-
-                    if (DEBUG)
-                        var t0 = performance.now();
-                    execGL(currentContext);
-                    if (startTime) {
-                        console.log((new Date() - startTime) + "ms to first frame.");
-                        startTime = undefined;
-                    }
-                    var frameTime = performance.now() - t0;
-                    if (DEBUG)
-                        console.log("Swap time: " + frameTime + " ms.");
-                    // Capture the id: the timer fires after the batch loop
-                    // has moved on to later records.
-                    setTimeout((function (id) {
-                        return function () { sendResponse(id, 1); };
-                    })(obj.id), Math.max(SWAP_DELAY - frameTime, 0));
-                    // have preserved swap and now we need to clear for real
-                } else {
-                    handleGlesMessage(obj);
                 }
-            } catch (e) {
-                // A single malformed record must not kill the rest of the
-                // batch; skip to the next record boundary.
-                console.error("Exception while handling GL command: " + e);
             }
-            offset = recordEnd;
+        } else if (obj.function === "swapBuffers") {
+            var data =  windowData[currentWindowId];
+            if (data && data.loadingCanvas) {
+                var body = document.getElementsByTagName("body")[0];
+                clearInterval(data.loadingCanvas.timerId);
+                body.removeChild(data.loadingCanvas);
+                data.loadingCanvas = undefined;
+            }
+
+            if (DEBUG)
+                var t0 = performance.now();
+            execGL(currentContext);
+            if (startTime) {
+                console.log((new Date() - startTime) + "ms to first frame.");
+                startTime = undefined;
+            }
+            var frameTime = performance.now() - t0;
+            if (DEBUG)
+                console.log("Swap time: " + frameTime + " ms.");
+            setTimeout((function () { sendResponse(obj.id, 1); }),
+                       Math.max(SWAP_DELAY - frameTime, 0));
+            // have preserved swap and now we need to clear for real
+        } else {
+            handleGlesMessage(obj);
         }
     };
 

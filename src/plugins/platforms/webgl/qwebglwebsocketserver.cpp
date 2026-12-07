@@ -39,11 +39,9 @@
 #include <QtCore/private/qobject_p.h>
 #include <QtCore/qcoreevent.h>
 #include <QtCore/qdebug.h>
-#include <QtCore/qhash.h>
 #include <QtCore/qjsonarray.h>
 #include <QtCore/qjsondocument.h>
 #include <QtCore/qjsonobject.h>
-#include <QtCore/qtimer.h>
 #include <QtCore/qwaitcondition.h>
 #include <QtGui/qevent.h>
 #include <QtGui/qguiapplication.h>
@@ -73,12 +71,6 @@ class QWebGLWebSocketServerPrivate
 public:
     QWebSocketServer *server = nullptr;
     quint16 initialPort = 0;
-    // GL commands are buffered per socket and sent as single messages to
-    // reduce the number of websocket frames. Commands that await a response
-    // (and swapBuffers in particular) trigger an immediate flush, so a
-    // frame's commands reach the browser in one burst.
-    QHash<QWebSocket *, QByteArray> pendingGlCommands;
-    QTimer *flushTimer = nullptr;
 };
 
 QWebGLWebSocketServer::QWebGLWebSocketServer(quint16 port, QObject *parent) :
@@ -86,13 +78,6 @@ QWebGLWebSocketServer::QWebGLWebSocketServer(quint16 port, QObject *parent) :
     d_ptr(new QWebGLWebSocketServerPrivate)
 {
     d_ptr->initialPort = port;
-    // Flush buffered GL commands on the next event loop pass, so that a
-    // burst of commands is sent as a single message. Commands awaiting a
-    // response flush immediately (see queueGlCommand).
-    d_ptr->flushTimer = new QTimer(this);
-    d_ptr->flushTimer->setSingleShot(true);
-    connect(d_ptr->flushTimer, &QTimer::timeout,
-            this, &QWebGLWebSocketServer::flushPendingGlCommands);
 }
 
 QWebGLWebSocketServer::~QWebGLWebSocketServer()
@@ -150,143 +135,80 @@ void QWebGLWebSocketServer::create()
     QWebGLIntegrationPrivate::instance()->waitCondition.wakeAll();
 }
 
-// Serialize a single GL command record: function index, optional response
-// id, parameters and the end-of-record magic. Records are length-prefixed
-// when they are buffered, so that the client can split a batch message
-// into individual commands.
-static QByteArray serializeGlCommand(const QVariantMap &values)
-{
-    const auto functionName = values["function"].toString().toUtf8();
-    const auto parameters = values["parameters"].toList();
-    QByteArray data;
-    {
-        QDataStream stream(&data, QIODevice::WriteOnly);
-        stream << QWebGLContext::functionIndex(functionName);
-        if (values.contains("id")) {
-            auto ok = false;
-            stream << quint32(values["id"].toUInt(&ok));
-            Q_ASSERT(ok);
-        }
-        const std::function<void(const QVariantList &)> serialize = [&stream, &serialize](
-                const QVariantList &parameters) {
-            for (const auto &value : parameters) {
-                if (value.isNull()) {
-                    stream << (quint8)'n';
-                } else switch (value.type()) {
-                case QVariant::Int:
-                    stream << (quint8)'i' << value.toInt();
-                    break;
-                case QVariant::UInt:
-                    stream << (quint8)'u' << value.toUInt();
-                    break;
-                case QVariant::Bool:
-                    stream << (quint8)'b' << (quint8)value.toBool();
-                    break;
-                case QVariant::Double:
-                    stream << (quint8)'d' << value.toDouble();
-                    break;
-                case QVariant::String:
-                    stream << (quint8)'s' << value.toString().toUtf8();
-                    break;
-                case QVariant::ByteArray: {
-                    const auto byteArray = value.toByteArray();
-                    if (byteArray.isNull())
-                        stream << (quint8)'n';
-                    else
-                        stream << (quint8)'x' << byteArray;
-                    break;
-                }
-                case QVariant::List: {
-                    const auto list = value.toList();
-                    stream << quint8('a') << quint8(list.size());
-                    serialize(list);
-                    break;
-                }
-                default:
-                    qCCritical(lc, "Unsupported type: %d", value.type());
-                    break;
-                }
-            }
-        };
-        serialize(parameters);
-        stream << (quint32)0xbaadf00d;
-    }
-    return data;
-}
-
-void QWebGLWebSocketServer::queueGlCommand(QWebSocket *socket, const QVariantMap &values)
-{
-    Q_D(QWebGLWebSocketServer);
-    if (!socket)
-        return;
-    const auto functionName = values["function"].toString().toUtf8();
-    const auto parameters = values["parameters"].toList();
-    qCDebug(lc, "Queueing gl_command %s to %p with %d parameters",
-            qPrintable(functionName), socket, parameters.size());
-    const QByteArray record = serializeGlCommand(values);
-    QByteArray batched;
-    {
-        QDataStream stream(&batched, QIODevice::WriteOnly);
-        stream << quint32(record.size());
-    }
-    batched.append(record);
-    d->pendingGlCommands[socket].append(batched);
-    if (values.contains("id")) {
-        // The render thread waits for a response to this command; send the
-        // buffer immediately instead of waiting for the batching timer.
-        flushSocketGlCommands(socket);
-    } else if (!d->flushTimer->isActive()) {
-        d->flushTimer->start(0);
-    }
-}
-
-void QWebGLWebSocketServer::flushSocketGlCommands(QWebSocket *socket)
-{
-    Q_D(QWebGLWebSocketServer);
-    auto it = d->pendingGlCommands.find(socket);
-    if (it == d->pendingGlCommands.end())
-        return;
-    if (socket->state() != QAbstractSocket::ConnectedState) {
-        // The socket is gone; drop what was buffered for it.
-        d->pendingGlCommands.erase(it);
-        return;
-    }
-    if (!it->isEmpty())
-        socket->sendBinaryMessage(it->take());
-    if (it->isEmpty())
-        d->pendingGlCommands.erase(it);
-}
-
-void QWebGLWebSocketServer::flushPendingGlCommands()
-{
-    Q_D(QWebGLWebSocketServer);
-    const auto sockets = d->pendingGlCommands.keys();
-    for (auto *socket : sockets)
-        flushSocketGlCommands(socket);
-}
-
 void QWebGLWebSocketServer::sendMessage(QWebSocket *socket,
                                         MessageType type,
                                         const QVariantMap &values)
 {
     if (!socket)
         return;
-    if (type == MessageType::GlCommand) {
-        queueGlCommand(socket, values);
-        return;
-    }
-    // Send buffered GL commands before any other message, so that the
-    // client sees everything in order.
-    flushSocketGlCommands(socket);
     QString typeString;
     switch (type) {
     case MessageType::Connect:
         typeString = QStringLiteral("connect");
         qCDebug(lc) << "Sending connect to " << socket << values;
         break;
-    case MessageType::GlCommand:
-        // Handled above.
-        break;
+    case MessageType::GlCommand: {
+        const auto functionName = values["function"].toString().toUtf8();
+        const auto parameters = values["parameters"].toList();
+        const quint32 parameterCount = parameters.size();
+        qCDebug(lc, "Sending gl_command %s to %p with %d parameters",
+                qPrintable(functionName), socket, parameterCount);
+        QByteArray data;
+        {
+            QDataStream stream(&data, QIODevice::WriteOnly);
+            stream << QWebGLContext::functionIndex(functionName);
+            if (values.contains("id")) {
+                auto ok = false;
+                stream << quint32(values["id"].toUInt(&ok));
+                Q_ASSERT(ok);
+            }
+            const std::function<void(const QVariantList &)> serialize = [&stream, &serialize](
+                    const QVariantList &parameters) {
+                for (const auto &value : parameters) {
+                    if (value.isNull()) {
+                        stream << (quint8)'n';
+                    } else switch (value.type()) {
+                    case QVariant::Int:
+                        stream << (quint8)'i' << value.toInt();
+                        break;
+                    case QVariant::UInt:
+                        stream << (quint8)'u' << value.toUInt();
+                        break;
+                    case QVariant::Bool:
+                        stream << (quint8)'b' << (quint8)value.toBool();
+                        break;
+                    case QVariant::Double:
+                        stream << (quint8)'d' << value.toDouble();
+                        break;
+                    case QVariant::String:
+                        stream << (quint8)'s' << value.toString().toUtf8();
+                        break;
+                    case QVariant::ByteArray: {
+                        const auto byteArray = value.toByteArray();
+                        if (byteArray.isNull())
+                            stream << (quint8)'n';
+                        else
+                            stream << (quint8)'x' << byteArray;
+                        break;
+                    }
+                    case QVariant::List: {
+                        const auto list = value.toList();
+                        stream << quint8('a') << quint8(list.size());
+                        serialize(list);
+                        break;
+                    }
+                    default:
+                        qCCritical(lc, "Unsupported type: %d", value.type());
+                        break;
+                    }
+                }
+            };
+            serialize(parameters);
+            stream << (quint32)0xbaadf00d;
+        }
+        socket->sendBinaryMessage(data);
+        return;
+    }
     case MessageType::CreateCanvas:
         qCDebug(lc) << "Sending create_canvas to " << socket << values;
         typeString = QStringLiteral("create_canvas");
@@ -327,7 +249,7 @@ bool QWebGLWebSocketServer::event(QEvent *event)
         auto integrationPrivate = QWebGLIntegrationPrivate::instance();
         auto clientData = integrationPrivate->findClientData(e->surface());
         if (clientData && clientData->socket) {
-            queueGlCommand(clientData->socket, values);
+            sendMessage(clientData->socket, MessageType::GlCommand, values);
             if (e->isBlocking())
                 integrationPrivate->pendingResponses.append(e->id());
             return true;
@@ -380,10 +302,8 @@ void QWebGLWebSocketServer::onNewConnection()
 
 void QWebGLWebSocketServer::onDisconnect()
 {
-    Q_D(QWebGLWebSocketServer);
     QWebSocket *socket = qobject_cast<QWebSocket *>(sender());
     Q_ASSERT(socket);
-    d->pendingGlCommands.remove(socket);
     QWebGLIntegrationPrivate::instance()->clientDisconnected(socket);
     socket->deleteLater();
 }
