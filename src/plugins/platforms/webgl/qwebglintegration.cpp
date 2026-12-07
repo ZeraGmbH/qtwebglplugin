@@ -469,10 +469,13 @@ void QWebGLIntegrationPrivate::handleGlResponse(const QJsonObject &object)
     const auto value = object["value"].toVariant();
     const int responseId = id.toInt();
     if (!pendingResponses.contains(responseId)) {
-        // Stale or unknown response, e.g. the corresponding GL call already
-        // timed out, or the browser lost sync and answered with a wrong id.
-        // Ignore it instead of tripping an assert and polluting the map.
-        qCWarning(lcWebGL, "Ignoring stale or unknown gl_response for id %d", responseId);
+        // Stale or unknown response: the corresponding GL call has already
+        // timed out and been cleaned up (or its response was discarded on
+        // purpose, e.g. swapBuffers), or the browser lost sync and answered
+        // with a wrong id. This is expected and benign, e.g. when the browser
+        // tab was hidden in the background and throttled its JavaScript. The
+        // message has already been logged above, so just ignore it instead of
+        // tripping an assert or polluting the map.
         return;
     }
     receivedResponses.insert(responseId, value);
