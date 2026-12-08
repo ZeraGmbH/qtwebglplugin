@@ -31,6 +31,7 @@
 #include <QtTest/qsignalspy.h>
 
 #include <QtCore/qcoreapplication.h>
+#include <QtCore/qdir.h>
 #include <QtCore/qlibraryinfo.h>
 #include <QtCore/qjsonarray.h>
 #include <QtCore/qjsondocument.h>
@@ -45,8 +46,6 @@
 #include <QtWebSockets/qwebsocket.h>
 
 #include "parameters.h"
-
-#include <memory>
 
 #define PORT 29836
 #define PORTSTRING QT_STRINGIFY(PORT)
@@ -424,8 +423,26 @@ void tst_WebGL::init()
     process.setProgram(QLibraryInfo::location(QLibraryInfo::BinariesPath) + QChar('/')
                        + executableName);
     process.setArguments(QStringList { QDir::toNativeSeparators(scene) });
-    process.setEnvironment(QProcess::systemEnvironment()
-                           << "QT_QPA_PLATFORM=webgl:port=" PORTSTRING);
+    // Make the webgl platform plugin discoverable by the qmlscene child
+    // process: the plugin is built into <build>/plugins, four levels above
+    // this test's build directory. An explicitly provided QT_PLUGIN_PATH
+    // (e.g. from a run configuration) takes precedence.
+    QStringList environment = QProcess::systemEnvironment();
+    const bool hasPluginPath = std::any_of(environment.cbegin(), environment.cend(),
+                                           [](const QString &entry) {
+                                               return entry.startsWith(QLatin1String("QT_PLUGIN_PATH="));
+                                           });
+#ifdef QT_TESTCASE_BUILDDIR
+    if (!hasPluginPath) {
+        const QString pluginsDir = QDir::cleanPath(
+                    QString::fromLatin1(QT_TESTCASE_BUILDDIR)
+                    + QLatin1String("/../../../../plugins"));
+        if (QDir(pluginsDir).exists())
+            environment << QLatin1String("QT_PLUGIN_PATH=") + pluginsDir;
+    }
+#endif
+    environment << QStringLiteral("QT_QPA_PLATFORM=webgl:port=") + QLatin1String(PORTSTRING);
+    process.setEnvironment(environment);
     process.start();
     process.waitForStarted();
     QVERIFY(process.isOpen());
