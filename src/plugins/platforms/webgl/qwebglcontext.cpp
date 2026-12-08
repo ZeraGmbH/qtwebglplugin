@@ -360,7 +360,7 @@ struct GLFunction
     GLFunction(const QString &remoteName,
                const QString &localName,
                QFunctionPointer functionPointer,
-               ParameterList parameters = ParameterList())
+               const ParameterList &parameters = ParameterList())
         : remoteName(remoteName), localName(localName),
           functionPointer(functionPointer), parameters(parameters)
     {
