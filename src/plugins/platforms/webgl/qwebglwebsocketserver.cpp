@@ -33,8 +33,6 @@
 #include "qwebglfunctioncall.h"
 #include "qwebglintegration.h"
 #include "qwebglintegration_p.h"
-#include "qwebglwindow.h"
-#include "qwebglwindow_p.h"
 
 #include <QtCore/private/qobject_p.h>
 #include <QtCore/qcoreevent.h>
@@ -50,8 +48,6 @@
 #include <QtGui/qpa/qwindowsysteminterface.h>
 #include <QtWebSockets/qwebsocket.h>
 #include <QtWebSockets/qwebsocketserver.h>
-
-#include <cstring>
 
 QT_BEGIN_NAMESPACE
 

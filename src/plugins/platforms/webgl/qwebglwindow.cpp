@@ -34,7 +34,7 @@
 #include "qwebglwebsocketserver.h"
 
 #include <QtCore/qtextstream.h>
-#include <QtGui/private/qguiapplication_p.h>
+#include <QGuiApplication>
 #include <QtGui/private/qopenglcontext_p.h>
 #include <QtGui/private/qwindow_p.h>
 #include <QtGui/qpa/qwindowsysteminterface.h>

@@ -44,7 +44,6 @@
 #include <QtCore/qtextstream.h>
 #include <QtCore/qtimer.h>
 #include <QtCore/qstring.h>
-#include <QtGui/qclipboard.h>
 #include <QtGui/qscreen.h>
 #include <QtGui/qwindow.h>
 #include <QtGui/qsurfaceformat.h>

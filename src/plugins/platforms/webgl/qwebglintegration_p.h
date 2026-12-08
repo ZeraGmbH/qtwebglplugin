@@ -30,6 +30,7 @@
 #ifndef QWEBGLINTEGRATION_P_H
 #define QWEBGLINTEGRATION_P_H
 
+#include "qpa/qplatformsurface.h"
 #include "qwebglscreen.h"
 #include "qwebglhttpserver.h"
 #include "qwebglplatformservices.h"

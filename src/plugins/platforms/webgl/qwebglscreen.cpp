@@ -29,8 +29,6 @@
 
 #include "qwebglscreen.h"
 
-#include "qwebglwindow.h"
-
 #include <QtCore/qtextstream.h>
 #include <QtGui/qpa/qwindowsysteminterface.h>
 #include <QtGui/qpa/qplatformcursor.h>
