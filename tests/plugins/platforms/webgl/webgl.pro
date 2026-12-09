@@ -13,7 +13,7 @@ HEADERS += \
 SOURCES += \
     tst_webgl.cpp
 
-TESTDATA = *.qml
+TESTDATA = *.qml images/back.png images/next.png
 
 OTHER_FILES += \
     basic_scene.qml \
