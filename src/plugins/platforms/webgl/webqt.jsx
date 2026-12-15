@@ -338,10 +338,14 @@ window.onload = function () {
             event.returnValue = false;
         }
 
-        canvas.addEventListener("touchstart", handleTouch, { passive: true });
-        canvas.addEventListener("touchend", handleTouch, { passive: true });
-        canvas.addEventListener("touchcancel", handleTouch, { passive: true });
-        canvas.addEventListener("touchmove", handleTouch, { passive: true });
+        // handleTouch() calls preventDefault() to keep the browser from
+        // turning touches into page scrolling or pull-to-refresh gestures,
+        // so the listeners must not be passive: preventDefault() is a no-op
+        // on passive listeners.
+        canvas.addEventListener("touchstart", handleTouch, { passive: false });
+        canvas.addEventListener("touchend", handleTouch, { passive: false });
+        canvas.addEventListener("touchcancel", handleTouch, { passive: false });
+        canvas.addEventListener("touchmove", handleTouch, { passive: false });
 
         canvas.oncontextmenu = function (event) {
             event.preventDefault();
