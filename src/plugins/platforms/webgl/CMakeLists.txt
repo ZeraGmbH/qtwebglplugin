@@ -63,7 +63,7 @@ set_target_properties(qwebgl PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/plugins/platforms
     )
 
-set(QT_PLUGIN_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}/qt5/plugins"
+set(QT_PLUGIN_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}/plugins"
     CACHE PATH "Directory the qwebgl plugin is installed into")
 
 install(TARGETS qwebgl
