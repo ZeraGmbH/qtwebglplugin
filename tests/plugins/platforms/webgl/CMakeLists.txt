@@ -5,6 +5,7 @@
 add_executable(tst_webgl
     parameters.h
     tst_webgl.cpp
+    tst_webgl.h
     )
 
 target_link_libraries(tst_webgl PRIVATE

@@ -8,7 +8,8 @@ QT += \
 TARGET = tst_webgl
 
 HEADERS += \
-    parameters.h
+    parameters.h \
+    tst_webgl.h
 
 SOURCES += \
     tst_webgl.cpp
