@@ -11,8 +11,6 @@ include(GNUInstallDirs)
 set(QT_MAJOR_VER "5" CACHE STRING "Qt major version")
 set(QTX "Qt${QT_MAJOR_VER}")
 
-# The support modules provide the platform-specific event dispatcher, font
-# database and theme implementations the plugin relies on (QGenericUnix*).
 find_package(${QTX} COMPONENTS
     Core
     Gui
@@ -38,8 +36,7 @@ if (_qt5_test_definitions)
         INTERFACE_COMPILE_DEFINITIONS "${_qt5_test_definitions}")
 endif()
 
-# Same defines as the qmake build (qtwebglplugin.pro): the code must not
-# rely on Qt's Java-style iterators or foreach.
+# The code must not rely on Qt's Java-style iterators or foreach.
 add_compile_definitions(QT_NO_JAVA_STYLE_ITERATORS QT_NO_FOREACH)
 
 enable_testing()

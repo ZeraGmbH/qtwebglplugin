@@ -22,7 +22,4 @@ target_compile_definitions(tst_webgl PRIVATE
     "QT_TESTCASE_BUILDDIR=\"${CMAKE_CURRENT_BINARY_DIR}\""
     )
 
-# CMake puts the test binary in <build>/tests/plugins/platforms/webgl,
-# mirroring the qmake build: tst_webgl.cpp then finds the plugin at
-# <build>/plugins, four levels up from its build directory.
 add_test(NAME tst_webgl COMMAND tst_webgl)
