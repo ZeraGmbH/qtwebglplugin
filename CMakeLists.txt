@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(qtwebglplugin LANGUAGES CXX)
+project(qtwebglplugin
+    LANGUAGES CXX
+    VERSION 5.14.2
+)
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)

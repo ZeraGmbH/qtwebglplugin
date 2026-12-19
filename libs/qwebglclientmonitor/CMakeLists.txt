@@ -24,6 +24,9 @@ target_include_directories(qwebglclientmonitor PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
     )
 
+set_target_properties(qwebglclientmonitor PROPERTIES VERSION ${PROJECT_VERSION})
+set_target_properties(qwebglclientmonitor PROPERTIES SOVERSION ${PROJECT_VERSION_MAJOR})
+
 install(TARGETS qwebglclientmonitor
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     )
