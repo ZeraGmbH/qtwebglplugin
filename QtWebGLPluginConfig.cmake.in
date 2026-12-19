@@ -1,0 +1,15 @@
+include(CMakeFindDependencyMacro)
+
+find_dependency(@QTX@ COMPONENTS
+    Core
+    Gui
+    Network
+    WebSockets
+    Quick
+    Test
+    EventDispatcherSupport
+    FontDatabaseSupport
+    ThemeSupport
+    CONFIG REQUIRED)
+
+include("${CMAKE_CURRENT_LIST_DIR}/QtWebGLPluginTargets.cmake")

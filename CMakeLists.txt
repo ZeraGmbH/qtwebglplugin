@@ -11,6 +11,8 @@ set(CMAKE_AUTORCC ON)
 
 include(FeatureSummary)
 include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+include(GenerateExportHeader)
 
 set(QT_MAJOR_VER "5" CACHE STRING "Qt major version")
 set(QTX "Qt${QT_MAJOR_VER}")
@@ -44,5 +46,22 @@ add_subdirectory(libs)
 add_subdirectory(plugin)
 add_subdirectory(tests)
 add_subdirectory(testlib)
+
+write_basic_package_version_file(
+    QtWebGLPluginConfigVersion.cmake
+    VERSION ${PACKAGE_VERSION}
+    COMPATIBILITY SameMajorVersion
+)
+configure_file(QtWebGLPluginConfig.cmake.in QtWebGLPluginConfig.cmake @ONLY)
+install(FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/QtWebGLPluginConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/QtWebGLPluginConfigVersion.cmake"
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/QtWebGLPlugin
+)
+
+install(EXPORT QtWebGLPluginExport
+    FILE QtWebGLPluginTargets.cmake
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/QtWebGLPlugin
+)
 
 feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)
