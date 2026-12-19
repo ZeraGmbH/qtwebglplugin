@@ -1,12 +1,12 @@
-#ifndef TST_WEBGL_H
-#define TST_WEBGL_H
+#ifndef TEST_WEBGL_H
+#define TEST_WEBGL_H
 
 #include "webgltesthelper.h"
 
 #include <QtTest/qtest.h>
 #include <QtNetwork/qnetworkaccessmanager.h>
 
-class tst_WebGL : public QObject
+class test_webgl : public QObject
 {
     Q_OBJECT
 
@@ -48,4 +48,4 @@ private:
     WebGLTestHelper helper;
     QNetworkAccessManager manager;
 };
-#endif // TST_WEBGL_H
+#endif // TEST_WEBGL_H

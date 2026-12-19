@@ -27,7 +27,7 @@
 **
 ****************************************************************************/
 
-#include "tst_webgl.h"
+#include "test_webgl.h"
 
 #include <QtCore/qjsondocument.h>
 #include <QtCore/qjsonobject.h>
@@ -35,49 +35,49 @@
 
 #define PORT 29836
 
-void tst_WebGL::init()
+void test_webgl::init()
 {
     QFETCH(QString, scene);
 
     QVERIFY(helper.start(scene, PORT));
 }
 
-void tst_WebGL::cleanup()
+void test_webgl::cleanup()
 {
     helper.stop();
 }
 
-void tst_WebGL::checkFunctionCount_data()
+void test_webgl::checkFunctionCount_data()
 {
-    QTest::addColumn<QString>("scene"); // Fetched in tst_WebGL::init
+    QTest::addColumn<QString>("scene"); // Fetched in test_webgl::init
     QTest::newRow("Basic scene") << QFINDTESTDATA("basic_scene.qml");
 }
 
-void tst_WebGL::checkFunctionCount()
+void test_webgl::checkFunctionCount()
 {
     QCOMPARE(helper.functions.size(), 147);
 }
 
-void tst_WebGL::waitForSwapBuffers_data()
+void test_webgl::waitForSwapBuffers_data()
 {
-    QTest::addColumn<QString>("scene"); // Fetched in tst_WebGL::init
+    QTest::addColumn<QString>("scene"); // Fetched in test_webgl::init
     QTest::newRow("Basic scene") << QFINDTESTDATA("basic_scene.qml");
 }
 
-void tst_WebGL::waitForSwapBuffers()
+void test_webgl::waitForSwapBuffers()
 {
     QSignalSpy spy(&helper, &WebGLTestHelper::queryCommand);
     QTRY_VERIFY(helper.findSwapBuffers(spy));
 }
 
-void tst_WebGL::reload_data()
+void test_webgl::reload_data()
 {
-    QTest::addColumn<QString>("scene"); // Fetched in tst_WebGL::init
+    QTest::addColumn<QString>("scene"); // Fetched in test_webgl::init
     QTest::newRow("Basic scene") << QFINDTESTDATA("basic_scene.qml");
     QTest::newRow("Colors") << QFINDTESTDATA("colors.qml");;
 }
 
-void tst_WebGL::reload()
+void test_webgl::reload()
 {
     for (int i = 0; i < 2; ++i) {
         QSignalSpy spy(&helper, &WebGLTestHelper::queryCommand);
@@ -88,14 +88,14 @@ void tst_WebGL::reload()
     }
 }
 
-void tst_WebGL::update_data()
+void test_webgl::update_data()
 {
-    QTest::addColumn<QString>("scene"); // Fetched in tst_WebGL::init
+    QTest::addColumn<QString>("scene"); // Fetched in test_webgl::init
     QTest::newRow("Colors") << QFINDTESTDATA("colors.qml");
     QTest::newRow("Launcher") << QFINDTESTDATA("launcher.qml");
 }
 
-void tst_WebGL::update()
+void test_webgl::update()
 {
     {
         QSignalSpy spy(&helper, &WebGLTestHelper::queryCommand);
@@ -110,9 +110,9 @@ void tst_WebGL::update()
     }
 }
 
-void tst_WebGL::checkRecordFraming_data()
+void test_webgl::checkRecordFraming_data()
 {
-    QTest::addColumn<QString>("scene"); // Fetched in tst_WebGL::init
+    QTest::addColumn<QString>("scene"); // Fetched in test_webgl::init
     QTest::newRow("Basic scene") << QFINDTESTDATA("basic_scene.qml");
 }
 
@@ -121,7 +121,7 @@ void tst_WebGL::checkRecordFraming_data()
 // QWebGLWebSocketServer::serializeGlCommand): [quint32 recordSize][record],
 // where a record is a function index, an optional response id, typed
 // parameters and the 0xbaadf00d end-of-record magic.
-void tst_WebGL::checkRecordFraming()
+void test_webgl::checkRecordFraming()
 {
     QByteArray message;
     const auto appendRecord = [&message, this](const QString &function, bool blocking,
@@ -185,23 +185,23 @@ void tst_WebGL::checkRecordFraming()
     QVERIFY(helper.maxRecordsPerMessage >= 3);
 }
 
-void tst_WebGL::checkCommandBatching_data()
+void test_webgl::checkCommandBatching_data()
 {
-    QTest::addColumn<QString>("scene"); // Fetched in tst_WebGL::init
+    QTest::addColumn<QString>("scene"); // Fetched in test_webgl::init
     QTest::newRow("Launcher") << QFINDTESTDATA("launcher.qml");
 }
 
 // Documentation: the server batches a frame's GL commands into a single
 // websocket message (length-prefixed records) instead of sending one message
 // per command; commands awaiting a response flush the buffer immediately.
-void tst_WebGL::checkCommandBatching()
+void test_webgl::checkCommandBatching()
 {
     QTRY_VERIFY_WITH_TIMEOUT(helper.maxRecordsPerMessage >= 2, 10000);
 }
 
-void tst_WebGL::checkServerAllocatedObjectIds_data()
+void test_webgl::checkServerAllocatedObjectIds_data()
 {
-    QTest::addColumn<QString>("scene"); // Fetched in tst_WebGL::init
+    QTest::addColumn<QString>("scene"); // Fetched in test_webgl::init
     QTest::newRow("Launcher") << QFINDTESTDATA("launcher.qml");
 }
 
@@ -209,7 +209,7 @@ void tst_WebGL::checkServerAllocatedObjectIds_data()
 // creation commands. The glGen*/glCreate* functions must never arrive as
 // queries anymore - parsing a response id for them would desynchronize the
 // record stream.
-void tst_WebGL::checkServerAllocatedObjectIds()
+void test_webgl::checkServerAllocatedObjectIds()
 {
     // The launcher's list delegates load images, which forces texture
     // creation.
@@ -229,16 +229,16 @@ void tst_WebGL::checkServerAllocatedObjectIds()
              "genTextures never arrived as a command carrying the allocated ids");
 }
 
-void tst_WebGL::checkStaleResponseIgnored_data()
+void test_webgl::checkStaleResponseIgnored_data()
 {
-    QTest::addColumn<QString>("scene"); // Fetched in tst_WebGL::init
+    QTest::addColumn<QString>("scene"); // Fetched in test_webgl::init
     QTest::newRow("Colors") << QFINDTESTDATA("colors.qml");
 }
 
 // Documentation: a gl_response for an id the server never asked about (e.g.
 // because the client lost sync or the call already timed out) is ignored
 // without killing the connection or the rendering.
-void tst_WebGL::checkStaleResponseIgnored()
+void test_webgl::checkStaleResponseIgnored()
 {
     QSignalSpy spy(&helper, &WebGLTestHelper::queryCommand);
     QTRY_VERIFY(helper.findSwapBuffers(spy));
@@ -261,16 +261,16 @@ void tst_WebGL::checkStaleResponseIgnored()
     QVERIFY(!QTest::currentTestFailed());
 }
 
-void tst_WebGL::checkMissingResponseSurvived_data()
+void test_webgl::checkMissingResponseSurvived_data()
 {
-    QTest::addColumn<QString>("scene"); // Fetched in tst_WebGL::init
+    QTest::addColumn<QString>("scene"); // Fetched in test_webgl::init
     QTest::newRow("Colors") << QFINDTESTDATA("colors.qml");
 }
 
 // Documentation: the server survives a missing swapBuffers response - it
 // waits 1000 ms, gives up and continues - and a late answer for the timed-out
 // id is ignored as stale instead of desynchronizing the response handling.
-void tst_WebGL::checkMissingResponseSurvived()
+void test_webgl::checkMissingResponseSurvived()
 {
     QSignalSpy spy(&helper, &WebGLTestHelper::queryCommand);
     QTRY_VERIFY(helper.findSwapBuffers(spy));
@@ -303,9 +303,9 @@ void tst_WebGL::checkMissingResponseSurvived()
     QVERIFY(!QTest::currentTestFailed());
 }
 
-void tst_WebGL::checkNoCacheHeaders_data()
+void test_webgl::checkNoCacheHeaders_data()
 {
-    QTest::addColumn<QString>("scene"); // Fetched in tst_WebGL::init
+    QTest::addColumn<QString>("scene"); // Fetched in test_webgl::init
     QTest::newRow("Basic scene") << QFINDTESTDATA("basic_scene.qml");
 }
 
@@ -313,7 +313,7 @@ void tst_WebGL::checkNoCacheHeaders_data()
 // the plugin, so they change whenever the plugin is updated. Without
 // no-store the browser may keep a stale copy of the old client, which then
 // talks an outdated protocol to the new server.
-void tst_WebGL::checkNoCacheHeaders()
+void test_webgl::checkNoCacheHeaders()
 {
     for (const auto &path : { QStringLiteral("/"), QStringLiteral("/webqt.js") }) {
         auto reply = manager.get(QNetworkRequest(QUrl(QString("http://localhost:" QT_STRINGIFY(PORT)) + path)));
@@ -325,4 +325,4 @@ void tst_WebGL::checkNoCacheHeaders()
     }
 }
 
-QTEST_MAIN(tst_WebGL)
+QTEST_MAIN(test_webgl)

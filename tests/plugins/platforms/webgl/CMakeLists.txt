@@ -1,4 +1,4 @@
-# Integration tests for the qwebgl platform plugin. tst_webgl spawns qmlscene
+# Integration tests for the qwebgl platform plugin. test_webgl spawns qmlscene
 # with QT_QPA_PLATFORM=webgl and plays the role of the browser client, talking
 # GL commands to the plugin over websocket. The code that starts the
 # application and emulates the browser lives in the webgl-testlib static
@@ -41,5 +41,5 @@ function(SETUP_QTESTS)
 endfunction()
 
 SETUP_QTESTS(
-    tst_webgl
+    test_webgl
     )
