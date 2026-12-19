@@ -40,6 +40,8 @@
 #include <QWaitCondition>
 #include <QtGui/qpa/qplatforminputcontextfactory_p.h>
 
+#include <atomic>
+
 #include <qwebglclientmonitor.h>
 
 #if defined(Q_OS_WIN)
@@ -94,6 +96,12 @@ public:
     } clients;
     mutable QVector<QWindow *> windows;
 
+    // Set when the "no connection" warning has been emitted, so that it is
+    // only logged once per disconnect episode. Reset when a new client
+    // connects. Accessed from the websocket server thread (reset) and the
+    // GL thread (exchange), hence atomic.
+    std::atomic_bool noConnectionWarned{false};
+
     QMutex waitMutex;
     QWaitCondition waitCondition;
     QVector<int> pendingResponses;
@@ -113,6 +121,7 @@ public:
 
     void connectNextClient();
 
+    void resetNoConnectionWarned();
     void sendMessage(QWebSocket *socket,
                      QWebGLWebSocketServer::MessageType type,
                      const QVariantMap &values) const;

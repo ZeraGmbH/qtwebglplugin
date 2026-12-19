@@ -352,6 +352,7 @@ void QWebGLIntegrationPrivate::clientConnected(QWebSocket *socket,
 {
     qCDebug(lcWebGL, "%p, Size: %dx%d. Physical Size: %fx%f",
             socket, width, height, physicalWidth, physicalHeight);
+    resetNoConnectionWarned();
     QWebGLIntegrationPrivate::ClientData client;
     client.socket = socket;
     client.platformScreen = new QWebGLScreen(QSize(width, height),
@@ -415,6 +416,11 @@ void QWebGLIntegrationPrivate::connectNextClient()
             connecting.unlock();
         });
     };
+}
+
+void QWebGLIntegrationPrivate::resetNoConnectionWarned()
+{
+    noConnectionWarned.store(false);
 }
 
 void QWebGLIntegrationPrivate::sendMessage(QWebSocket *socket,

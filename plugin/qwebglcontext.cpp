@@ -445,6 +445,13 @@ inline int postEvent(Ts&&... arguments)
     return postEventImpl<Function>(false, arguments...);
 }
 
+template<const GLFunction *Function>
+static void warnNoConnectionOnce()
+{
+    if (!QWebGLIntegrationPrivate::instance()->noConnectionWarned.exchange(true))
+        qCWarning(lc, "Failed to post %s: no connection", qPrintable(Function->localName));
+}
+
 // The glGen*/glCreate* calls used to block on a round-trip to the browser,
 // which allocated the object ids. The ids are now allocated server-side and
 // sent to the browser with the (non-blocking) creation command. The
@@ -461,7 +468,7 @@ static void postChunkedIdList(const GLuint *ids, int n)
             chunk.append(ids[start + i]);
         auto event = createEventImpl<Function>(false);
         if (!event) {
-            qCWarning(lc, "Failed to post %s: no connection", Function->localName);
+            warnNoConnectionOnce<Function>();
             return;
         }
         event->add(chunk);
@@ -483,7 +490,7 @@ static void postIdListEvents(GLuint &nextId, int n, GLuint *ids)
             chunk.append(nextId++);
         auto event = createEventImpl<Function>(false);
         if (!event) {
-            qCWarning(lc, "Failed to post %s: no connection", Function->localName);
+            warnNoConnectionOnce<Function>();
             return;
         }
         event->add(chunk);
