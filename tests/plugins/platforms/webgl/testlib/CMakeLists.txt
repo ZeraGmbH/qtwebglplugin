@@ -1,6 +1,4 @@
-# Shared helper code for the webgl integration tests, following the
-# testlib convention of zenux-core (see its zera-timers/testlib). The tests
-# themselves are set up in the parent CMakeLists via SETUP_QTESTS.
+# Shared helper code for the webgl integration tests
 
 add_library(webgl-testlib STATIC
     webgltesthelper.h

@@ -57,8 +57,7 @@ add_custom_command(TARGET qwebgl POST_BUILD
     )
 
 # The tests locate the plugin relative to their own build directory
-# (<test builddir>/../../../../plugins, see testlib/webgltesthelper.cpp),
-# mirroring the qmake build layout.
+# (<test builddir>/../../../../plugins, see testlib/webgltesthelper.cpp)
 set_target_properties(qwebgl PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/plugins/platforms
     )

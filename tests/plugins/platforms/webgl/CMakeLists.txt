@@ -1,10 +1,6 @@
 # Integration tests for the qwebgl platform plugin. test_webgl spawns qmlscene
 # with QT_QPA_PLATFORM=webgl and plays the role of the browser client, talking
-# GL commands to the plugin over websocket. The code that starts the
-# application and emulates the browser lives in the webgl-testlib static
-# library (see zenux-core's testlib convention); SETUP_QTESTS follows the
-# same idea as in zenux-core: one executable and one ctest entry per test
-# name, files <name>.h/<name>.cpp.
+# GL commands to the plugin over websocket.
 
 add_subdirectory(testlib)
 
