@@ -29,10 +29,10 @@
 
 #include "qwebglfunctioncall.h"
 
-#include <QtCore/qjsonobject.h>
-#include <QtCore/qjsonvalue.h>
-#include <QtCore/qstring.h>
-#include <QtCore/qthread.h>
+#include <QJsonObject>
+#include <QJsonValue>
+#include <QString>
+#include <QThread>
 #include <QtGui/qpa/qplatformsurface.h>
 
 QT_BEGIN_NAMESPACE

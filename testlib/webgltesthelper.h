@@ -1,17 +1,17 @@
 #ifndef WEBGLTESTHELPER_H
 #define WEBGLTESTHELPER_H
 
-#include <QtCore/qelapsedtimer.h>
-#include <QtCore/qmap.h>
-#include <QtCore/qobject.h>
-#include <QtCore/qprocess.h>
-#include <QtCore/qset.h>
-#include <QtCore/qstringlist.h>
+#include <QElapsedTimer>
+#include <QMap>
+#include <QObject>
+#include <QProcess>
+#include <QSet>
+#include <QStringList>
 #include <QtGui/qopengl.h>
-#include <QtNetwork/qnetworkaccessmanager.h>
-#include <QtTest/qsignalspy.h>
+#include <QNetworkAccessManager>
+#include <QSignalSpy>
 #include <QtTest/qtestcase.h>
-#include <QtWebSockets/qwebsocket.h>
+#include <QWebSocket>
 
 // Emulates the browser client of the qwebgl platform plugin: it starts the
 // application under test (qmlscene with QT_QPA_PLATFORM=webgl), connects to

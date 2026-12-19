@@ -30,9 +30,9 @@
 #ifndef QWEBGLWINDOW_P_H
 #define QWEBGLWINDOW_P_H
 
-#include <QtCore/qatomic.h>
-#include <QtCore/qpointer.h>
-#include <QtGui/qsurfaceformat.h>
+#include <QAtomicInt>
+#include <QPointer>
+#include <QSurfaceFormat>
 
 #if (defined(Q_CC_MSVC) && _MSC_VER <= 1800)
 // https://connect.microsoft.com/VisualStudio/feedback/details/811347/compiling-vc-12-0-with-has-exceptions-0-and-including-concrt-h-causes-a-compiler-error

@@ -30,8 +30,8 @@
 #ifndef QWEBGLINTEGRATION_H
 #define QWEBGLINTEGRATION_H
 
-#include <QtCore/qloggingcategory.h>
-#include <QtCore/qscopedpointer.h>
+#include <QLoggingCategory>
+#include <QScopedPointer>
 #include <QtGui/qpa/qplatformintegration.h>
 #include <QtGui/qpa/qplatformnativeinterface.h>
 

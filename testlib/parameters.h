@@ -27,8 +27,8 @@
 **
 ****************************************************************************/
 
-#include <QtCore/qdatastream.h>
-#include <QtCore/qvariant.h>
+#include <QDataStream>
+#include <QVariant>
 
 #ifndef PARAMETERS_H
 #define PARAMETERS_H

@@ -30,9 +30,9 @@
 #ifndef QWEBGLFUNCTIONCALL_H
 #define QWEBGLFUNCTIONCALL_H
 
-#include <QtCore/qcoreevent.h>
-#include <QtCore/qscopedpointer.h>
-#include <QtCore/qvariant.h>
+#include <QEvent>
+#include <QScopedPointer>
+#include <QVariant>
 
 #include <tuple>
 

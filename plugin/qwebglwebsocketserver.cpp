@@ -35,19 +35,19 @@
 #include "qwebglintegration_p.h"
 
 #include <QtCore/private/qobject_p.h>
-#include <QtCore/qcoreevent.h>
-#include <QtCore/qdebug.h>
-#include <QtCore/qhash.h>
-#include <QtCore/qjsonarray.h>
-#include <QtCore/qjsondocument.h>
-#include <QtCore/qjsonobject.h>
-#include <QtCore/qtimer.h>
-#include <QtCore/qwaitcondition.h>
+#include <QEvent>
+#include <QDebug>
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTimer>
+#include <QWaitCondition>
 #include <QtGui/qevent.h>
-#include <QtGui/qguiapplication.h>
+#include <QGuiApplication>
 #include <QtGui/qpa/qwindowsysteminterface.h>
-#include <QtWebSockets/qwebsocket.h>
-#include <QtWebSockets/qwebsocketserver.h>
+#include <QWebSocket>
+#include <QWebSocketServer>
 
 QT_BEGIN_NAMESPACE
 

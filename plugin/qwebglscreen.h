@@ -30,7 +30,7 @@
 #ifndef QWEBGLSCREEN_H
 #define QWEBGLSCREEN_H
 
-#include <QtCore/qscopedpointer.h>
+#include <QScopedPointer>
 #include <QtGui/qpa/qplatformscreen.h>
 
 QT_BEGIN_NAMESPACE

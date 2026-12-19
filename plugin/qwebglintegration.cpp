@@ -29,34 +29,27 @@
 
 #include "qwebglintegration.h"
 #include "qwebglintegration_p.h"
-
 #include "qwebglwindow.h"
 #include "qwebglcontext.h"
-#include "qwebglcontext.h"
-#include "qwebglhttpserver.h"
-#include "qwebglwebsocketserver.h"
-#include "qwebglplatformservices.h"
-
-#include <QtCore/qjsonarray.h>
-#include <QtCore/qjsondocument.h>
-#include <QtCore/qjsonobject.h>
-#include <QtCore/qloggingcategory.h>
-#include <QtCore/qtextstream.h>
-#include <QtCore/qtimer.h>
-#include <QtCore/qstring.h>
-#include <QtGui/qscreen.h>
-#include <QtGui/qwindow.h>
-#include <QtGui/qsurfaceformat.h>
-#include <QtGui/qopenglcontext.h>
-#include <QtGui/qoffscreensurface.h>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLoggingCategory>
+#include <QTimer>
+#include <QString>
+#include <QScreen>
+#include <QWindow>
+#include <QSurfaceFormat>
+#include <QOpenGLContext>
+#include <QOffscreenSurface>
+#include <QWebSocket>
 #include <QtGui/qpa/qplatformwindow.h>
 #include <QtGui/private/qguiapplication_p.h>
 #include <QtGui/qpa/qwindowsysteminterface.h>
 #include <QtThemeSupport/private/qgenericunixthemes_p.h>
-#include <QtWebSockets/qwebsocket.h>
 
 #if defined(QT_QUICK_LIB)
-#include <QtQuick/qquickwindow.h>
+#include <QQuickWindow>
 #endif
 
 QT_BEGIN_NAMESPACE

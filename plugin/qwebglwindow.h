@@ -33,7 +33,7 @@
 #include "qwebglintegration.h"
 #include "qwebglscreen.h"
 
-#include <QtCore/qscopedpointer.h>
+#include <QScopedPointer>
 #include <QtGui/qpa/qplatformwindow.h>
 #include <QtGui/qpa/qplatformoffscreensurface.h>
 

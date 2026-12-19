@@ -28,11 +28,8 @@
 ****************************************************************************/
 
 #include "qwebglscreen.h"
-
-#include <QtCore/qtextstream.h>
-#include <QtGui/qpa/qwindowsysteminterface.h>
-#include <QtGui/qpa/qplatformcursor.h>
-#include <QtGui/qwindow.h>
+#include <QTextStream>
+#include <QWindow>
 
 QT_BEGIN_NAMESPACE
 

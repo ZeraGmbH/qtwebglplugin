@@ -36,8 +36,8 @@
 #include "qwebglplatformservices.h"
 #include "qwebglwebsocketserver.h"
 
-#include <QtCore/qmutex.h>
-#include <QtCore/qwaitcondition.h>
+#include <QMutex>
+#include <QWaitCondition>
 #include <QtGui/qpa/qplatforminputcontextfactory_p.h>
 
 #include <qwebglclientmonitor.h>

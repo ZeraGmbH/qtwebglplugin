@@ -30,8 +30,8 @@
 #ifndef QWEBGLWEBSOCKETSERVER_H
 #define QWEBGLWEBSOCKETSERVER_H
 
-#include <QtCore/qobject.h>
-#include <QtCore/qscopedpointer.h>
+#include <QObject>
+#include <QScopedPointer>
 
 QT_BEGIN_NAMESPACE
 

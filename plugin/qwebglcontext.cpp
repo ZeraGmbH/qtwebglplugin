@@ -36,21 +36,19 @@
 #include "qwebglwindow.h"
 #include "qwebglwindow_p.h"
 
-#include <QtCore/qbytearray.h>
-#include <QtCore/qelapsedtimer.h>
-#include <QtCore/qhash.h>
-#include <QtCore/qpair.h>
-#include <QtCore/qrect.h>
-#include <QtCore/qset.h>
+#include <QByteArray>
+#include <QElapsedTimer>
+#include <QHash>
+#include <QPair>
+#include <QRect>
+#include <QSet>
+#include <QGuiApplication>
+#include <QImage>
+#include <QOpenGLContext>
+#include <QSurface>
+#include <QWebSocket>
 #include <QtGui/private/qopenglcontext_p.h>
-#include <QtGui/qguiapplication.h>
-#include <QtGui/qimage.h>
-#include <QtGui/qopenglcontext.h>
-#include <QtGui/qsurface.h>
-#include <QtWebSockets/qwebsocket.h>
-
 #include <cstring>
-#include <limits>
 
 QT_BEGIN_NAMESPACE
 

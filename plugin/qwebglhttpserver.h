@@ -30,9 +30,9 @@
 #ifndef QWEBGLHTTPSERVER_H
 #define QWEBGLHTTPSERVER_H
 
-#include <QtCore/qobject.h>
-#include <QtCore/qscopedpointer.h>
-#include <QtNetwork/qhostaddress.h>
+#include <QObject>
+#include <QScopedPointer>
+#include <QHostAddress>
 
 QT_BEGIN_NAMESPACE
 

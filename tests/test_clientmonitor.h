@@ -30,9 +30,9 @@
 #ifndef TEST_CLIENTMONITOR_H
 #define TEST_CLIENTMONITOR_H
 
-#include <QtNetwork/qnetworkaccessmanager.h>
-#include <QtTest/qtest.h>
-#include <QtWebSockets/qwebsocket.h>
+#include <QNetworkAccessManager>
+#include <QTest>
+#include <QWebSocket>
 
 // Verifies the client monitor the qwebgl plugin exposes through its native
 // interface. Unlike test_webgl, this test runs in-process as the platform

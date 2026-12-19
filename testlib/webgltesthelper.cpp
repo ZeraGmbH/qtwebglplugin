@@ -2,17 +2,17 @@
 
 #include "parameters.h"
 
-#include <QtCore/qdebug.h>
-#include <QtCore/qdir.h>
-#include <QtCore/qelapsedtimer.h>
-#include <QtCore/qjsonarray.h>
-#include <QtCore/qjsondocument.h>
-#include <QtCore/qjsonobject.h>
-#include <QtCore/qlibraryinfo.h>
-#include <QtCore/qregularexpression.h>
-#include <QtNetwork/qnetworkreply.h>
-#include <QtNetwork/qtcpsocket.h>
-#include <QtTest/qtest.h>
+#include <QDebug>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLibraryInfo>
+#include <QRegularExpression>
+#include <QNetworkReply>
+#include <QTcpSocket>
+#include <QTest>
 
 #include <algorithm>
 #include <limits>

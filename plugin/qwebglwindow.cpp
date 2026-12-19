@@ -29,20 +29,16 @@
 
 #include "qwebglwindow.h"
 #include "qwebglwindow_p.h"
-
 #include "qwebglintegration_p.h"
 #include "qwebglwebsocketserver.h"
-
-#include <QtCore/qtextstream.h>
+#include <QTextStream>
 #include <QGuiApplication>
+#include <QOpenGLContext>
+#include <QOffscreenSurface>
 #include <QtGui/private/qopenglcontext_p.h>
 #include <QtGui/private/qwindow_p.h>
 #include <QtGui/qpa/qwindowsysteminterface.h>
 #include <QtGui/qpa/qplatformintegration.h>
-#include <QtGui/qopenglcontext.h>
-#include <QtGui/qoffscreensurface.h>
-
-#include "qwebglwindow.h"
 
 QT_BEGIN_NAMESPACE
 

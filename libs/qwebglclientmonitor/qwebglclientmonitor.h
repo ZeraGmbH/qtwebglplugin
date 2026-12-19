@@ -3,8 +3,8 @@
 
 #include "qwebglclientmonitor_export.h"
 
-#include <QtCore/qobject.h>
-#include <QtCore/qstringlist.h>
+#include <QObject>
+#include <QStringList>
 
 QT_BEGIN_NAMESPACE
 

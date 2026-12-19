@@ -28,10 +28,8 @@
 ****************************************************************************/
 
 #include "qwebglplatformservices.h"
-
 #include "qwebglintegration.h"
-
-#include <QtGui/qguiapplication.h>
+#include <QGuiApplication>
 
 QT_BEGIN_NAMESPACE
 

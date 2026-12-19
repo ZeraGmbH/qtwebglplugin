@@ -28,25 +28,20 @@
 ****************************************************************************/
 
 #include "qwebglhttpserver.h"
-
 #include "qwebglintegration.h"
 #include "qwebglwebsocketserver.h"
-
-#include <QtCore/qbuffer.h>
-#include <QtCore/qbytearray.h>
-#include <QtCore/qfile.h>
-#include <QtCore/qpointer.h>
-#include <QtCore/qtimer.h>
-#include <QtCore/qurlquery.h>
-#include <QtGui/qclipboard.h>
-#include <QtGui/qicon.h>
-#include <QtGui/qguiapplication.h>
-#include <QtNetwork/qnetworkinterface.h>
-#include <QtNetwork/qtcpserver.h>
-#include <QtNetwork/qtcpsocket.h>
-
-#include <cctype>
-#include <cstdlib>
+#include <QBuffer>
+#include <QByteArray>
+#include <QFile>
+#include <QPointer>
+#include <QTimer>
+#include <QUrlQuery>
+#include <QClipboard>
+#include <QIcon>
+#include <QGuiApplication>
+#include <QNetworkInterface>
+#include <QTcpServer>
+#include <QTcpSocket>
 
 QT_BEGIN_NAMESPACE
 
