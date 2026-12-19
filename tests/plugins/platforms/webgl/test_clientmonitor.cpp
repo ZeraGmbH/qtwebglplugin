@@ -29,6 +29,8 @@
 
 #include "test_clientmonitor.h"
 
+#include <qwebglclientmonitor.h>
+
 #include <QtCore/qdir.h>
 #include <QtCore/qjsondocument.h>
 #include <QtCore/qjsonobject.h>
@@ -45,25 +47,21 @@
 // native resource. The monitor's clientIpAddresses property lists the
 // address of every connected client (one entry per connection), and
 // sigClientConnectedChanged() is emitted whenever that set changes - on
-// connect as well as on disconnect. The application reaches the monitor
-// through the string-based interface, because the plugin is a loadable
-// module the application does not link against.
+// connect as well as on disconnect. The monitor class lives in the
+// qwebglclientmonitor library that the application links against, so it
+// uses the monitor's type directly and connects to its signals with the
+// compiler-checked function pointer syntax.
 void test_clientmonitor::checkClientIpAddresses()
 {
     auto *nativeInterface = QGuiApplication::platformNativeInterface();
     QVERIFY(nativeInterface);
-    auto *monitor = static_cast<QObject *>(
+    auto *monitor = static_cast<QWebGLClientMonitor *>(
                 nativeInterface->nativeResourceForIntegration("webglClientMonitor"));
     QVERIFY2(monitor, "The plugin does not offer a webglClientMonitor native resource");
 
-    const auto *metaObject = monitor->metaObject();
-    const int propertyIndex = metaObject->indexOfProperty("clientIpAddresses");
-    QVERIFY2(propertyIndex != -1, "The monitor has no clientIpAddresses property");
-    const QMetaProperty property = metaObject->property(propertyIndex);
+    QVERIFY(monitor->clientIpAddresses().isEmpty());
 
-    QVERIFY(property.read(monitor).toStringList().isEmpty());
-
-    QSignalSpy spy(monitor, SIGNAL(sigClientConnectedChanged()));
+    QSignalSpy spy(monitor, &QWebGLClientMonitor::sigClientConnectedChanged);
 
     // Connect the way a browser does: the served webqt.js says which
     // websocket port to use, and a "connect" message registers the client.
@@ -92,7 +90,7 @@ void test_clientmonitor::checkClientIpAddresses()
     webSocket.sendTextMessage(connectMessage.toJson());
 
     QTRY_COMPARE(spy.count(), 1);
-    const auto ipAddresses = property.read(monitor).toStringList();
+    const auto ipAddresses = monitor->clientIpAddresses();
     QCOMPARE(ipAddresses.size(), 1);
     // The test connects over the loopback interface.
     QVERIFY(ipAddresses.first() == QLatin1String("127.0.0.1")
@@ -101,7 +99,7 @@ void test_clientmonitor::checkClientIpAddresses()
     // Disconnecting removes the address again and emits the signal once more.
     webSocket.close();
     QTRY_COMPARE(spy.count(), 2);
-    QVERIFY(property.read(monitor).toStringList().isEmpty());
+    QVERIFY(monitor->clientIpAddresses().isEmpty());
 }
 
 int main(int argc, char *argv[])

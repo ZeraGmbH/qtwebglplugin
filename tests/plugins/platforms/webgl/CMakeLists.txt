@@ -42,3 +42,10 @@ SETUP_QTESTS(
     test_webgl
     test_clientmonitor
     )
+
+# test_clientmonitor uses the QWebGLClientMonitor type from the shared
+# library, the way the hosting application does.
+target_link_libraries(test_clientmonitor
+    PRIVATE
+    qwebglclientmonitor
+    )

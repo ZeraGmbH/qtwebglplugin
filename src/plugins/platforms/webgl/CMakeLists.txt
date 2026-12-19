@@ -2,7 +2,6 @@
 # scene in a browser tab by forwarding GL commands over websocket.
 
 set(PLUGIN_HEADERS
-    qwebglclientmonitor.h
     qwebglcontext.h
     qwebglfunctioncall.h
     qwebglhttpserver.h
@@ -16,7 +15,6 @@ set(PLUGIN_HEADERS
     )
 
 set(PLUGIN_SOURCES
-    qwebglclientmonitor.cpp
     qwebglcontext.cpp
     qwebglfunctioncall.cpp
     qwebglhttpserver.cpp
@@ -35,6 +33,9 @@ add_library(qwebgl MODULE
     )
 
 target_link_libraries(qwebgl PRIVATE
+    # The monitor type the plugin creates and hands out through its native
+    # interface; the hosting application links the same library.
+    qwebglclientmonitor
     ${QTX}::Core
     ${QTX}::CorePrivate
     ${QTX}::Gui

@@ -41,6 +41,7 @@ add_compile_definitions(QT_NO_JAVA_STYLE_ITERATORS QT_NO_FOREACH)
 
 enable_testing()
 
+add_subdirectory(src/lib/qwebglclientmonitor)
 add_subdirectory(src/plugins/platforms/webgl)
 add_subdirectory(tests/plugins/platforms/webgl)
 

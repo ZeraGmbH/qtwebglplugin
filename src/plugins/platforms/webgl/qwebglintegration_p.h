@@ -31,7 +31,6 @@
 #define QWEBGLINTEGRATION_P_H
 
 #include "qpa/qplatformsurface.h"
-#include "qwebglclientmonitor.h"
 #include "qwebglscreen.h"
 #include "qwebglhttpserver.h"
 #include "qwebglplatformservices.h"
@@ -40,6 +39,8 @@
 #include <QtCore/qmutex.h>
 #include <QtCore/qwaitcondition.h>
 #include <QtGui/qpa/qplatforminputcontextfactory_p.h>
+
+#include <qwebglclientmonitor.h>
 
 #if defined(Q_OS_WIN)
 #include <QtFontDatabaseSupport/private/qwindowsfontdatabase_p.h>
