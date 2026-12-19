@@ -112,6 +112,10 @@ void QWebGLIntegration::initialize()
     d->screen = new QWebGLScreen;
     QWindowSystemInterface::handleScreenAdded(d->screen, true);
 
+    // Created before the websocket server starts so that the monitor is in
+    // place for the first client that connects; it lives on this thread.
+    d->clientMonitor = new QWebGLClientMonitor;
+
     d->webSocketServer = new QWebGLWebSocketServer(d->wssPort);
     d->httpServer = new QWebGLHttpServer(d->webSocketServer, this);
     bool ok = d->httpServer->listen(QHostAddress::Any, d->httpPort);
@@ -146,6 +150,9 @@ void QWebGLIntegration::destroy()
     d->webSocketServerThread->quit();
     d->webSocketServerThread->wait();
     delete d->webSocketServerThread;
+
+    delete d->clientMonitor;
+    d->clientMonitor = nullptr;
 }
 
 QAbstractEventDispatcher *QWebGLIntegration::createEventDispatcher() const
@@ -287,6 +294,14 @@ QPlatformNativeInterface *QWebGLIntegration::nativeInterface() const
     return const_cast<QWebGLIntegration *>(this);
 }
 
+void *QWebGLIntegration::nativeResourceForIntegration(const QByteArray &resource)
+{
+    Q_D(QWebGLIntegration);
+    if (resource == QByteArrayLiteral("webglClientMonitor"))
+        return d->clientMonitor;
+    return QPlatformNativeInterface::nativeResourceForIntegration(resource);
+}
+
 void QWebGLIntegration::openUrl(const QUrl &url)
 {
     Q_D(QWebGLIntegration);
@@ -352,12 +367,20 @@ void QWebGLIntegrationPrivate::clientConnected(QWebSocket *socket,
     clients.list.append(client);
     clients.mutex.unlock();
     QWindowSystemInterface::handleScreenAdded(client.platformScreen, true);
+    if (clientMonitor) {
+        // Runs on the websocket server thread; the monitor lives on the main
+        // thread, so hand the address over with a queued invocation.
+        QMetaObject::invokeMethod(clientMonitor, "onClientConnected",
+                                  Qt::QueuedConnection,
+                                  Q_ARG(QString, socket->peerAddress().toString()));
+    }
     connectNextClient();
 }
 
 void QWebGLIntegrationPrivate::clientDisconnected(QWebSocket *socket)
 {
     qCDebug(lcWebGL, "%p", socket);
+    const QString ipAddress = socket->peerAddress().toString();
     const auto predicate = [=](const QWebGLIntegrationPrivate::ClientData &item)
     {
         return socket == item.socket;
@@ -373,6 +396,12 @@ void QWebGLIntegrationPrivate::clientDisconnected(QWebSocket *socket)
         clients.list.erase(it);
     }
     clients.mutex.unlock();
+    if (clientMonitor) {
+        // See clientConnected(): queued hand-over to the main thread.
+        QMetaObject::invokeMethod(clientMonitor, "onClientDisconnected",
+                                  Qt::QueuedConnection,
+                                  Q_ARG(QString, ipAddress));
+    }
     connectNextClient();
 }
 

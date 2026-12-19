@@ -2,6 +2,7 @@
 # scene in a browser tab by forwarding GL commands over websocket.
 
 set(PLUGIN_HEADERS
+    qwebglclientmonitor.h
     qwebglcontext.h
     qwebglfunctioncall.h
     qwebglhttpserver.h
@@ -15,6 +16,7 @@ set(PLUGIN_HEADERS
     )
 
 set(PLUGIN_SOURCES
+    qwebglclientmonitor.cpp
     qwebglcontext.cpp
     qwebglfunctioncall.cpp
     qwebglhttpserver.cpp

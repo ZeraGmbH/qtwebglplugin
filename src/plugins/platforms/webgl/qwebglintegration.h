@@ -67,6 +67,11 @@ public:
 
     QPlatformNativeInterface *nativeInterface() const override;
 
+    // Offers the QWebGLClientMonitor as the "webglClientMonitor" resource so
+    // that the hosting application can observe connecting and disconnecting
+    // browser clients.
+    void *nativeResourceForIntegration(const QByteArray &resource) override;
+
     void openUrl(const QUrl &url);
 
 private:

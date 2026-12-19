@@ -31,6 +31,7 @@
 #define QWEBGLINTEGRATION_P_H
 
 #include "qpa/qplatformsurface.h"
+#include "qwebglclientmonitor.h"
 #include "qwebglscreen.h"
 #include "qwebglhttpserver.h"
 #include "qwebglplatformservices.h"
@@ -83,6 +84,7 @@ public:
     mutable QWebGLPlatformServices services;
     QWebGLHttpServer *httpServer = nullptr;
     QWebGLWebSocketServer *webSocketServer = nullptr;
+    QWebGLClientMonitor *clientMonitor = nullptr;
     QWebGLScreen *screen = nullptr;
     QThread *webSocketServerThread = nullptr;
     mutable struct {

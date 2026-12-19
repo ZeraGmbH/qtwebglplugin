@@ -25,6 +25,8 @@ function(SETUP_QTESTS)
             ${QTX}::Quick
             ${QTX}::Network
             ${QTX}::WebSockets
+            # test_clientmonitor calls QPlatformNativeInterface directly.
+            ${QTX}::GuiPrivate
             webgl-testlib
             )
         # QFINDTESTDATA uses it to resolve the QML scenes next to the test
@@ -38,4 +40,5 @@ endfunction()
 
 SETUP_QTESTS(
     test_webgl
+    test_clientmonitor
     )
