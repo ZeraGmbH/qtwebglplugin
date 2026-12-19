@@ -24,12 +24,6 @@ target_include_directories(qwebglclientmonitor PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
     )
 
-# The plugin and the application must link against the same library
-# version, hence the soname versioning.
-set_target_properties(qwebglclientmonitor PROPERTIES
-    SOVERSION 1
-    )
-
 install(TARGETS qwebglclientmonitor
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     )

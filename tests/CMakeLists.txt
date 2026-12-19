@@ -2,15 +2,6 @@
 # with QT_QPA_PLATFORM=webgl and plays the role of the browser client, talking
 # GL commands to the plugin over websocket.
 
-add_subdirectory(testlib)
-
-# The testlib locates the plugin built by this build tree relative to this
-# directory's build path when the environment does not provide
-# QT_PLUGIN_PATH (mirrors the qmake testcase define).
-target_compile_definitions(webgl-testlib PRIVATE
-    "QT_TESTCASE_BUILDDIR=\"${CMAKE_CURRENT_BINARY_DIR}\""
-    )
-
 function(SETUP_QTESTS)
     foreach(_testname ${ARGN})
         add_test(NAME ${_testname} COMMAND ${_testname})
@@ -29,11 +20,14 @@ function(SETUP_QTESTS)
             ${QTX}::GuiPrivate
             webgl-testlib
             )
-        # QFINDTESTDATA uses it to resolve the QML scenes next to the test
-        # sources; the testlib uses the same define for its QT_PLUGIN_PATH
-        # fallback (see above).
+        # Tells the test where the qwebgl plugin is built (WEBGL_PLUGINS_DIR,
+        # see the top-level CMakeLists.txt). test_clientmonitor uses it
+        # directly to set QT_PLUGIN_PATH before the application starts;
+        # webgl-testlib (linked above) receives the same define from its own
+        # CMakeLists. The QML scenes are found by QFINDTESTDATA via the test
+        # sources, so they need no further setup.
         target_compile_definitions(${_testname} PRIVATE
-            "QT_TESTCASE_BUILDDIR=\"${CMAKE_CURRENT_BINARY_DIR}\""
+            WEBGL_PLUGINS_DIR="${WEBGL_PLUGINS_DIR}"
             )
     endforeach()
 endfunction()

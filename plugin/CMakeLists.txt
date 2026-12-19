@@ -59,10 +59,11 @@ add_custom_command(TARGET qwebgl POST_BUILD
         $<TARGET_FILE_DIR:qwebgl>/webgl.json
     )
 
-# The tests locate the plugin relative to their own build directory
-# (<test builddir>/../../../../plugins, see testlib/webgltesthelper.cpp)
+# Output next to where the tests expect the plugin: WEBGL_PLUGINS_DIR (set in
+# the top-level CMakeLists.txt) is handed to the tests as a compile define,
+# so plugin and tests share one source of truth.
 set_target_properties(qwebgl PROPERTIES
-    LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/plugins/platforms
+    LIBRARY_OUTPUT_DIRECTORY ${WEBGL_PLUGINS_DIR}/platforms
     )
 
 set(QT_PLUGIN_INSTALL_DIR "${CMAKE_INSTALL_LIBDIR}/plugins"

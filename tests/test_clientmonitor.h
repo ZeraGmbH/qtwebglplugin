@@ -42,13 +42,13 @@
 class test_clientmonitor : public QObject
 {
     Q_OBJECT
-
 private slots:
+    void initialIsEmpty();
     void checkClientIpAddresses();
 
 private:
-    QNetworkAccessManager manager;
-    QWebSocket webSocket;
+    QNetworkAccessManager m_networkAccessManager;
+    QWebSocket m_webSocket;
 };
 
 #endif // TEST_CLIENTMONITOR_H

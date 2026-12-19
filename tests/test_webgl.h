@@ -3,7 +3,6 @@
 
 #include "webgltesthelper.h"
 
-#include <QtTest/qtest.h>
 #include <QtNetwork/qnetworkaccessmanager.h>
 
 class test_webgl : public QObject

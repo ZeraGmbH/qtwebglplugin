@@ -109,19 +109,18 @@ bool WebGLTestHelper::start(const QString &sceneFile, quint16 port)
                        + executableName);
     process.setArguments(QStringList { QDir::toNativeSeparators(sceneFile) });
     // Make the webgl platform plugin discoverable by the qmlscene child
-    // process: the plugin is built into <build>/plugins, four levels above
-    // this helper's build directory. An explicitly provided QT_PLUGIN_PATH
-    // (e.g. from a run configuration) takes precedence.
+    // process: WEBGL_PLUGINS_DIR is the build tree's plugins directory, set
+    // by CMake to the same location the qwebgl target outputs to. An
+    // explicitly provided QT_PLUGIN_PATH (e.g. from a run configuration)
+    // takes precedence.
     QStringList environment = QProcess::systemEnvironment();
     const bool hasPluginPath = std::any_of(environment.cbegin(), environment.cend(),
                                            [](const QString &entry) {
         return entry.startsWith(QLatin1String("QT_PLUGIN_PATH="));
     });
-#ifdef QT_TESTCASE_BUILDDIR
+#ifdef WEBGL_PLUGINS_DIR
     if (!hasPluginPath) {
-        const QString pluginsDir = QDir::cleanPath(
-                    QString::fromLatin1(QT_TESTCASE_BUILDDIR)
-                    + QLatin1String("/../../../../plugins"));
+        const QString pluginsDir = QString::fromLatin1(WEBGL_PLUGINS_DIR);
         if (QDir(pluginsDir).exists())
             environment << QLatin1String("QT_PLUGIN_PATH=") + pluginsDir;
     }

@@ -1,0 +1,89 @@
+#include "test_clientmonitor.h"
+#include "qwebglclientmonitor.h"
+#include <QtGui/qpa/qplatformnativeinterface.h>
+#include <QDir>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include <QGuiApplication>
+#include <QNetworkReply>
+#include <QSignalSpy>
+
+#define PORT 29837
+
+void test_clientmonitor::initialIsEmpty()
+{
+    QPlatformNativeInterface *nativeInterface = QGuiApplication::platformNativeInterface();
+    QVERIFY(nativeInterface);
+    QWebGLClientMonitor *monitor = static_cast<QWebGLClientMonitor *>(nativeInterface->nativeResourceForIntegration("webglClientMonitor"));
+    QVERIFY(monitor);
+    QVERIFY(monitor->clientIpAddresses().isEmpty());
+}
+
+void test_clientmonitor::checkClientIpAddresses()
+{
+    QPlatformNativeInterface *nativeInterface = QGuiApplication::platformNativeInterface();
+    QWebGLClientMonitor *monitor = static_cast<QWebGLClientMonitor *>(nativeInterface->nativeResourceForIntegration("webglClientMonitor"));
+    QSignalSpy spy(monitor, &QWebGLClientMonitor::sigClientConnectedChanged);
+
+    // Connect the way a browser does: the served webqt.js says which
+    // websocket port to use, and a "connect" message registers the client.
+    QNetworkReply *reply = m_networkAccessManager.get(QNetworkRequest(QUrl(QStringLiteral("http://localhost:%1/webqt.js").arg(PORT))));
+    QSignalSpy replyFinishedSpy(reply, &QNetworkReply::finished);
+    QVERIFY(replyFinishedSpy.wait(5000));
+
+    reply->readLine();
+    const auto portLine = reply->readLine();
+    reply->deleteLater();
+    const auto websocketPort =
+            QRegularExpression(QStringLiteral("var port = (\\d+);")).match(portLine).captured(1);
+    QVERIFY2(!websocketPort.isEmpty(), qPrintable(QStringLiteral("Cannot parse the websocket port from: %1").arg(QString::fromUtf8(portLine))));
+
+    QSignalSpy connected(&m_webSocket, &QWebSocket::connected);
+    m_webSocket.open(QUrl(QStringLiteral("ws://localhost:%1").arg(websocketPort)));
+    QVERIFY(connected.wait(5000));
+    const QJsonDocument connectMessage {
+        QJsonObject {
+            { QLatin1String("type"), QLatin1String("connect") },
+            { QLatin1String("width"), 1920 },
+            { QLatin1String("height"), 1080 },
+            { QLatin1String("physicalWidth"), 531.3 },
+            { QLatin1String("physicalHeight"), 298.9 }
+        }
+    };
+    m_webSocket.sendTextMessage(connectMessage.toJson());
+
+    QTRY_COMPARE(spy.count(), 1);
+    const auto ipAddresses = monitor->clientIpAddresses();
+    QCOMPARE(ipAddresses.size(), 1);
+    // The test connects over the loopback interface.
+    QVERIFY(ipAddresses.first() == QLatin1String("127.0.0.1")
+            || ipAddresses.first() == QLatin1String("::1"));
+
+    // Disconnecting removes the address again and emits the signal once more.
+    m_webSocket.close();
+    QTRY_COMPARE(spy.count(), 2);
+    QCOMPARE(monitor->clientIpAddresses().size(), 0);
+}
+
+int main(int argc, char *argv[])
+{
+    // Run in-process as the webgl platform application: the platform plugin
+    // and its servers start with the QGuiApplication constructor, so the
+    // environment must be set up before that. The port differs from
+    // test_webgl's, so both tests can run at the same time.
+    qputenv("QT_QPA_PLATFORM", QByteArrayLiteral("webgl:port=" QT_STRINGIFY(PORT)));
+#ifdef WEBGL_PLUGINS_DIR
+    if (qgetenv("QT_PLUGIN_PATH").isEmpty()) {
+        // WEBGL_PLUGINS_DIR is the build tree's plugins directory, set by
+        // CMake to the same location the qwebgl target outputs to (mirrors
+        // webgl-testlib's fallback).
+        const QString pluginsDir = QString::fromLatin1(WEBGL_PLUGINS_DIR);
+        if (QDir(pluginsDir).exists())
+            qputenv("QT_PLUGIN_PATH", pluginsDir.toLocal8Bit());
+    }
+#endif
+    QGuiApplication app(argc, argv);
+    test_clientmonitor tc;
+    return QTest::qExec(&tc, argc, argv);
+}
