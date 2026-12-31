@@ -36,7 +36,13 @@ void test_clientmonitor::checkClientIpAddresses()
 
     // Connect the way a browser does: the served webqt.js says which
     // websocket port to use, and a "connect" message registers the client.
-    QNetworkReply *reply = m_networkAccessManager.get(QNetworkRequest(QUrl(QStringLiteral("http://localhost:%1/webqt.js").arg(PORT))));
+    // Connect to 127.0.0.1 explicitly, not "localhost": what localhost
+    // resolves to is environment-dependent (in the GitHub Actions
+    // container it is not a loopback address), and the server records
+    // the peer address, so the loopback assertion below only holds if
+    // the client really connects over loopback. The server listens on
+    // QHostAddress::Any, so 127.0.0.1 reaches it in every environment.
+    QNetworkReply *reply = m_networkAccessManager.get(QNetworkRequest(QUrl(QStringLiteral("http://127.0.0.1:%1/webqt.js").arg(PORT))));
     QSignalSpy replyFinishedSpy(reply, &QNetworkReply::finished);
     // QTRY_VERIFY, not QSignalSpy::wait(): wait() compares against the
     // count at entry and returns false immediately if the signal was
@@ -54,7 +60,7 @@ void test_clientmonitor::checkClientIpAddresses()
     QVERIFY2(!websocketPort.isEmpty(), qPrintable(QStringLiteral("Cannot parse the websocket port from: %1").arg(QString::fromUtf8(portLine))));
 
     QSignalSpy connected(&m_webSocket, &QWebSocket::connected);
-    m_webSocket.open(QUrl(QStringLiteral("ws://localhost:%1").arg(websocketPort)));
+    m_webSocket.open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(websocketPort)));
     QTRY_VERIFY(!connected.isEmpty());
     const QJsonDocument connectMessage {
         QJsonObject {
@@ -70,9 +76,13 @@ void test_clientmonitor::checkClientIpAddresses()
     QTRY_COMPARE(spy.count(), 1);
     const auto ipAddresses = monitor->clientIpAddresses();
     QCOMPARE(ipAddresses.size(), 1);
-    // The test connects over the loopback interface.
-    QVERIFY(ipAddresses.first() == QLatin1String("127.0.0.1")
-            || ipAddresses.first() == QLatin1String("::1"));
+    // The test connects to 127.0.0.1 explicitly (see above), so the
+    // recorded peer address must be loopback. Compare with
+    // QHostAddress::isLoopback(), not string equality: the dual-stack
+    // "Any" listener reports an IPv4 connection as "::ffff:127.0.0.1".
+    fprintf(stderr, "test_clientmonitor: clientIpAddresses=%s\n",
+            qPrintable(ipAddresses.join(QLatin1String(", "))));
+    QVERIFY(QHostAddress(ipAddresses.first()).isLoopback());
 
     // Disconnecting removes the address again and emits the signal once more.
     m_webSocket.close();
