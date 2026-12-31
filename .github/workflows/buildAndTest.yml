@@ -51,9 +51,17 @@ jobs:
            -DCMAKE_INSTALL_PREFIX:PATH="$HOME/install/usr" \
            -DCMAKE_INSTALL_SYSCONFDIR="$HOME/install/etc"
            make -j $(getconf _NPROCESSORS_ONLN)
-      - name: unittest
+      # test_webgl needs a dummy platform for its own QApplication (see
+      # tests/CMakeLists.txt); scope it to this test only so it can never
+      # leak into test_clientmonitor, which selects the webgl platform
+      # itself. Run the tests separately so a failure is attributable to
+      # one test, and enable plugin-loading diagnostics for the latter.
+      - name: unittest test_webgl
         run: |
           cd "$HOME/targetbuild"
-          export QT_QPA_PLATFORM=offscreen
-          ctest -V
+          QT_QPA_PLATFORM=offscreen ctest -V -R '^test_webgl$'
+      - name: unittest test_clientmonitor
+        run: |
+          cd "$HOME/targetbuild"
+          QT_DEBUG_PLUGINS=1 ctest -V -R '^test_clientmonitor$'
 

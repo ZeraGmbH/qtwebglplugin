@@ -1,6 +1,7 @@
 #include "test_clientmonitor.h"
 #include "qwebglclientmonitor.h"
 #include <QtGui/qpa/qplatformnativeinterface.h>
+#include <cstdio>
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -83,7 +84,22 @@ int main(int argc, char *argv[])
             qputenv("QT_PLUGIN_PATH", pluginsDir.toLocal8Bit());
     }
 #endif
+    // Diagnostics: if the platform plugin is not loaded (e.g. a
+    // QT_QPA_PLATFORM inherited from the test runner winning over the
+    // qputenv above, or QT_PLUGIN_PATH pointing elsewhere), the failing
+    // test reports no useful reason, so record the effective settings.
+    // Plain fprintf: QtTest's message handler does not forward qDebug /
+    // qWarning output emitted before QTest::qExec, and these diagnostics
+    // exist for plain ctest -V runs.
+    fprintf(stderr, "test_clientmonitor: QT_QPA_PLATFORM=%s QT_PLUGIN_PATH=%s\n",
+            qgetenv("QT_QPA_PLATFORM").constData(), qgetenv("QT_PLUGIN_PATH").constData());
+#ifdef WEBGL_PLUGINS_DIR
+    fprintf(stderr, "test_clientmonitor: WEBGL_PLUGINS_DIR=%s exists=%d\n",
+            WEBGL_PLUGINS_DIR, QDir(QString::fromLatin1(WEBGL_PLUGINS_DIR)).exists());
+#endif
     QGuiApplication app(argc, argv);
+    fprintf(stderr, "test_clientmonitor: platformName=%s\n",
+            qPrintable(QGuiApplication::platformName()));
     test_clientmonitor tc;
     return QTest::qExec(&tc, argc, argv);
 }

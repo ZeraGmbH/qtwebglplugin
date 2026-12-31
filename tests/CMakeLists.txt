@@ -43,3 +43,15 @@ target_link_libraries(test_clientmonitor
     PRIVATE
     qwebglclientmonitor
     )
+
+# test_webgl uses QTEST_MAIN, so a QApplication (and thus a GUI platform
+# plugin) is created for the test process itself, even though the tests
+# only spawn qmlscene with QT_QPA_PLATFORM=webgl. In headless CI there is
+# no X server, so the default xcb platform aborts before the first test.
+# Give the test process a dummy platform; test_clientmonitor must NOT get
+# this: its main() selects the webgl platform itself before creating the
+# application, and needs the real plugin under test.
+set_tests_properties(test_webgl
+    PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    )
