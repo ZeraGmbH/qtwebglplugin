@@ -31,7 +31,13 @@ void test_clientmonitor::checkClientIpAddresses()
     // websocket port to use, and a "connect" message registers the client.
     QNetworkReply *reply = m_networkAccessManager.get(QNetworkRequest(QUrl(QStringLiteral("http://localhost:%1/webqt.js").arg(PORT))));
     QSignalSpy replyFinishedSpy(reply, &QNetworkReply::finished);
-    QVERIFY(replyFinishedSpy.wait(5000));
+    // QTRY_VERIFY, not QSignalSpy::wait(): wait() compares against the
+    // count at entry and returns false immediately if the signal was
+    // recorded before wait() was called, instead of blocking for the
+    // timeout. Polling with QTRY_VERIFY avoids that race (same pattern
+    // as test_webgl::checkNoCacheHeaders).
+    QTRY_VERIFY(!replyFinishedSpy.isEmpty());
+    QVERIFY(reply->error() == QNetworkReply::NoError);
 
     reply->readLine();
     const auto portLine = reply->readLine();
@@ -42,7 +48,7 @@ void test_clientmonitor::checkClientIpAddresses()
 
     QSignalSpy connected(&m_webSocket, &QWebSocket::connected);
     m_webSocket.open(QUrl(QStringLiteral("ws://localhost:%1").arg(websocketPort)));
-    QVERIFY(connected.wait(5000));
+    QTRY_VERIFY(!connected.isEmpty());
     const QJsonDocument connectMessage {
         QJsonObject {
             { QLatin1String("type"), QLatin1String("connect") },
