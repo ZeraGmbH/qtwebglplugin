@@ -223,7 +223,6 @@ void QWebGLHttpServer::answerClient(QTcpSocket *socket, const QUrl &url)
     const auto addData = [&answer](const QByteArray &contentType, const QByteArray &data)
     {
         answer = QByteArrayLiteral("HTTP/1.0 200 OK \r\n");
-        QByteArray ret;
         const auto dataSize = QString::number(data.size()).toUtf8();
         // The served files (index.html, webqt.js) are compiled into the
         // plugin, so they change whenever libqwebgl.so is updated. Without
