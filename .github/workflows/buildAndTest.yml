@@ -63,5 +63,19 @@ jobs:
       - name: unittest test_clientmonitor
         run: |
           cd "$HOME/targetbuild"
-          QT_DEBUG_PLUGINS=1 ctest -V -R '^test_clientmonitor$'
+          # Capture the output and re-emit the diagnostic / failure lines
+          # as workflow annotations, so a failure can be diagnosed from
+          # the check-run annotations without downloading the job log.
+          set +e
+          QT_DEBUG_PLUGINS=1 ctest -V -R '^test_clientmonitor$' 2>&1 | tee /tmp/test_clientmonitor.log
+          status=${PIPESTATUS[0]}
+          while IFS= read -r line; do
+            case "$line" in
+              *"test_clientmonitor: "*|*"QFactoryLoader"*|*"qt.qpa.plugin"*)
+                echo "::notice::${line//\%/%25}" ;;
+              *FAIL*|*"error while loading"*|*"Failed to initialize"*|*"Could not find Qt platform plugin"*)
+                echo "::error::${line//\%/%25}" ;;
+            esac
+          done < /tmp/test_clientmonitor.log
+          exit $status
 

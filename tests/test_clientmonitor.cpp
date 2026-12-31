@@ -15,8 +15,15 @@
 void test_clientmonitor::initialIsEmpty()
 {
     QPlatformNativeInterface *nativeInterface = QGuiApplication::platformNativeInterface();
+    // Printed before the QVERIFYs below so a failure here shows which
+    // lookup returned null (diagnostics only; see main()).
+    QWebGLClientMonitor *monitor = nativeInterface
+            ? static_cast<QWebGLClientMonitor *>(nativeInterface->nativeResourceForIntegration("webglClientMonitor"))
+            : nullptr;
+    fprintf(stderr, "test_clientmonitor: initialIsEmpty: platformName=%s nativeInterface=%p monitor=%p\n",
+            qPrintable(QGuiApplication::platformName()), static_cast<void *>(nativeInterface),
+            static_cast<void *>(monitor));
     QVERIFY(nativeInterface);
-    QWebGLClientMonitor *monitor = static_cast<QWebGLClientMonitor *>(nativeInterface->nativeResourceForIntegration("webglClientMonitor"));
     QVERIFY(monitor);
     QVERIFY(monitor->clientIpAddresses().isEmpty());
 }
