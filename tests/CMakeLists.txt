@@ -37,6 +37,33 @@ target_link_libraries(test_clientmonitor
     qwebglclientmonitor
     )
 
+# In-process webgl-platform test of QWebGLIntegrationPrivate::handleTouch
+# (drives handleTouch() directly, observes delivered QTouchEvents). Links
+# qwebglcore for qwebglintegration_p.h / qwebglwindow.h and the Qt private
+# headers those pull in, mirroring qwebglcore's own private dependencies.
+add_executable(test_touch test_touch.h test_touch.cpp)
+add_test(NAME test_touch COMMAND test_touch)
+target_link_libraries(test_touch
+    PRIVATE
+    qwebglcore
+    webgl-testlib
+    ${QTX}::Core
+    ${QTX}::Gui
+    ${QTX}::Test
+    ${QTX}::CorePrivate
+    ${QTX}::GuiPrivate
+    ${QTX}::Quick
+    ${QTX}::EventDispatcherSupport
+    ${QTX}::EventDispatcherSupportPrivate
+    ${QTX}::FontDatabaseSupport
+    ${QTX}::FontDatabaseSupportPrivate
+    ${QTX}::ThemeSupport
+    ${QTX}::ThemeSupportPrivate
+    )
+target_compile_definitions(test_touch PRIVATE
+    WEBGL_PLUGINS_DIR="${WEBGL_PLUGINS_DIR}"
+    )
+
 # Standalone QWebGLHttpServer test (no websocket server), linked against
 # qwebglcore (a MODULE target cannot be linked).
 add_executable(test_httpserver test_httpserver.cpp)

@@ -4,6 +4,8 @@ add_library(webgl-testlib STATIC
     webgltesthelper.h
     webgltesthelper.cpp
     parameters.h
+    recordingwindow.h
+    recordingwindow.cpp
     )
 
 target_include_directories(webgl-testlib PUBLIC
