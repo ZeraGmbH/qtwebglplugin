@@ -28,7 +28,7 @@ void test_clientmonitor::checkClientIpAddresses()
 
     // Connect the way a browser does: the served webqt.js says which
     // websocket port to use, and a "connect" message registers the client.
-    QNetworkReply *reply = m_networkAccessManager.get(QNetworkRequest(QUrl(QStringLiteral("http://localhost:%1/webqt.js").arg(PORT))));
+    QNetworkReply *reply = m_networkAccessManager.get(QNetworkRequest(QUrl(QStringLiteral("http://127.0.0.1:%1/webqt.js").arg(PORT))));
     QSignalSpy replyFinishedSpy(reply, &QNetworkReply::finished);
     QVERIFY(replyFinishedSpy.wait(5000));
 
@@ -40,7 +40,7 @@ void test_clientmonitor::checkClientIpAddresses()
     QVERIFY2(!websocketPort.isEmpty(), qPrintable(QStringLiteral("Cannot parse the websocket port from: %1").arg(QString::fromUtf8(portLine))));
 
     QSignalSpy connected(&m_webSocket, &QWebSocket::connected);
-    m_webSocket.open(QUrl(QStringLiteral("ws://localhost:%1").arg(websocketPort)));
+    m_webSocket.open(QUrl(QStringLiteral("ws://127.0.0.1:%1").arg(websocketPort)));
     QVERIFY(connected.wait(5000));
     const QJsonDocument connectMessage {
         QJsonObject {
@@ -56,9 +56,7 @@ void test_clientmonitor::checkClientIpAddresses()
     QTRY_COMPARE(spy.count(), 1);
     const auto ipAddresses = monitor->clientIpAddresses();
     QCOMPARE(ipAddresses.size(), 1);
-    // The test connects over the loopback interface.
-    QVERIFY(ipAddresses.first() == QLatin1String("127.0.0.1")
-            || ipAddresses.first() == QLatin1String("::1"));
+    QVERIFY(QHostAddress(ipAddresses.first()).isLoopback());
 
     // Disconnecting removes the address again and emits the signal once more.
     m_webSocket.close();
