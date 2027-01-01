@@ -127,7 +127,8 @@ private:
     template <typename Struct>
     void registerAllocatedIds(const QVariantList &parameters, QList<Struct> &container)
     {
-        for (const auto &id : parameters.value(0).toList()) {
+        const QVariantList ids = parameters.value(0).toList();
+        for (const QVariant &id : ids) {
             if (int(id.toUInt()) != container.size() + 1) {
                 QTest::qFail(qPrintable(QStringLiteral("Allocated id %1 does not continue the dense sequence (expected %2)")
                                             .arg(id.toUInt()).arg(container.size() + 1)),

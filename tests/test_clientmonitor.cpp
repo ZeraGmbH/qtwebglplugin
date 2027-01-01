@@ -72,7 +72,7 @@ int main(int argc, char *argv[])
     // test_webgl's, so both tests can run at the same time.
     qputenv("QT_QPA_PLATFORM", QByteArrayLiteral("webgl:port=" QT_STRINGIFY(PORT)));
 #ifdef WEBGL_PLUGINS_DIR
-    if (qgetenv("QT_PLUGIN_PATH").isEmpty()) {
+    if (qEnvironmentVariableIsEmpty("QT_PLUGIN_PATH")) {
         // WEBGL_PLUGINS_DIR is the build tree's plugins directory, set by
         // CMake to the same location the qwebgl target outputs to (mirrors
         // webgl-testlib's fallback).
