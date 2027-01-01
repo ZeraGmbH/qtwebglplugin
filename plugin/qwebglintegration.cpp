@@ -243,8 +243,7 @@ QPlatformWindow *QWebGLIntegration::createPlatformWindow(QWindow *window) const
     };
     d->sendMessage(socket, QWebGLWebSocketServer::MessageType::CreateCanvas, values);
 
-    QObject::connect(window, &QWindow::windowTitleChanged, [=](const QString &title)
-    {
+    QObject::connect(window, &QWindow::windowTitleChanged, window, [=](const QString &title) {
         const QVariantMap values{{ "title", title }, { "winId", winId }};
         d->sendMessage(socket, QWebGLWebSocketServer::MessageType::ChangeTitle, values);
     });
@@ -409,7 +408,7 @@ void QWebGLIntegrationPrivate::connectNextClient()
                 const auto clientData = clients.list.first();
                 qCDebug(lcWebGL, "Connecting first client in the queue (%p)",
                        clientData.socket);
-                for (auto window : windows)
+                for (auto window : qAsConst(windows))
                     QMetaObject::invokeMethod(window, "showFullScreen", Qt::QueuedConnection);
             }
             clients.mutex.unlock();
@@ -601,7 +600,8 @@ void QWebGLIntegrationPrivate::handleTouch(const ClientData &clientData, const Q
             return point;
         };
 
-        for (const auto &touch : object.value("changedTouches").toArray()) {
+        const QJsonArray touchChangedArray = object.value("changedTouches").toArray();
+        for (const QJsonValue &touch : touchChangedArray) {
             auto point = touchToPoint(touch);
             if (eventType == QStringLiteral("touchstart")) {
                 point.state = Qt::TouchPointPressed;

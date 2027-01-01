@@ -276,8 +276,7 @@ void QWebGLHttpServer::answerClient(QTcpSocket *socket, const QUrl &url)
                 device->readAll();
         auto timer = new QTimer(device);
         timer->setSingleShot(false);
-        connect(timer, &QTimer::timeout, [device, socket]()
-        {
+        connect(timer, &QTimer::timeout, this, [device, socket]() {
             if (device->bytesAvailable())
                 socket->write(device->readAll());
         });
