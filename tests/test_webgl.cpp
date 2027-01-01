@@ -89,11 +89,8 @@ void test_webgl::checkRecordFraming_data()
     QTest::newRow("Basic scene") << QFINDTESTDATA("basic_scene.qml");
 }
 
-// Documentation: the parser must split a batched message into individual
-// records exactly the way the server serializes them (see
-// QWebGLWebSocketServer::serializeGlCommand): [quint32 recordSize][record],
-// where a record is a function index, an optional response id, typed
-// parameters and the 0xbaadf00d end-of-record magic.
+// Parser splits batched messages ([quint32 size][record]) as the server
+// serializes them (see QWebGLWebSocketServer::serializeGlCommand).
 void test_webgl::checkRecordFraming()
 {
     QByteArray message;
@@ -116,10 +113,8 @@ void test_webgl::checkRecordFraming()
             }
             stream << (quint32)0xbaadf00d;
         }
-        // A QDataStream constructed on a QByteArray that already has content
-        // positions at the beginning and overwrites it, so the length prefix
-        // goes into a fresh buffer first and the record is appended behind it
-        // - the same way QWebGLWebSocketServer::queueGlCommand frames records.
+        // QDataStream on a non-empty QByteArray overwrites from the start,
+        // so write the length prefix into a fresh buffer first.
         QByteArray framed;
         {
             QDataStream stream(&framed, QIODevice::WriteOnly);
@@ -129,8 +124,6 @@ void test_webgl::checkRecordFraming()
         message.append(framed);
     };
 
-    // A non-blocking command without parameters, a non-blocking command with
-    // parameters and a blocking command - all in one message.
     appendRecord(QLatin1String("finish"), false, 0, {});
     appendRecord(QLatin1String("viewport"), false, 0,
                  { QVariant(int(1)), QVariant(int(2)), QVariant(int(3)), QVariant(int(4)) });
@@ -141,8 +134,7 @@ void test_webgl::checkRecordFraming()
     const int commandsBefore = commandSpy.count();
     const int queriesBefore = querySpy.count();
 
-    // Called directly: the whole message is parsed synchronously, so no live
-    // traffic can slip between the counts above and the comparisons below.
+    // Synchronous: no live traffic between the counts and the checks.
     helper.parseBinaryMessage(message);
 
     QCOMPARE(commandSpy.count(), commandsBefore + 2);
@@ -164,9 +156,7 @@ void test_webgl::checkCommandBatching_data()
     QTest::newRow("Launcher") << QFINDTESTDATA("launcher.qml");
 }
 
-// Documentation: the server batches a frame's GL commands into a single
-// websocket message (length-prefixed records) instead of sending one message
-// per command; commands awaiting a response flush the buffer immediately.
+// A frame's GL commands arrive batched into one message.
 void test_webgl::checkCommandBatching()
 {
     QTRY_VERIFY_WITH_TIMEOUT(helper.maxRecordsPerMessage >= 2, 10000);
@@ -178,14 +168,11 @@ void test_webgl::checkServerAllocatedObjectIds_data()
     QTest::newRow("Launcher") << QFINDTESTDATA("launcher.qml");
 }
 
-// Documentation: object ids are allocated server-side and travel with the
-// creation commands. The glGen*/glCreate* functions must never arrive as
-// queries anymore - parsing a response id for them would desynchronize the
-// record stream.
+// glGen*/glCreate* arrive as commands carrying server-allocated ids,
+// never as queries (that would desynchronize the record stream).
 void test_webgl::checkServerAllocatedObjectIds()
 {
-    // The launcher's list delegates load images, which forces texture
-    // creation.
+    // Launcher delegates load images, forcing texture creation.
     QTRY_VERIFY_WITH_TIMEOUT(helper.hasTextures(), 10000);
     QVERIFY(!QTest::currentTestFailed());
 
@@ -208,9 +195,7 @@ void test_webgl::checkStaleResponseIgnored_data()
     QTest::newRow("Colors") << QFINDTESTDATA("colors.qml");
 }
 
-// Documentation: a gl_response for an id the server never asked about (e.g.
-// because the client lost sync or the call already timed out) is ignored
-// without killing the connection or the rendering.
+// A gl_response for an unknown id is ignored; rendering continues.
 void test_webgl::checkStaleResponseIgnored()
 {
     QSignalSpy spy(&helper, &WebGLTestHelper::queryCommand);
@@ -227,8 +212,6 @@ void test_webgl::checkStaleResponseIgnored()
     };
     helper.sendTextMessage(bogusAnswer.toJson());
 
-    // The next click forces another frame; it must still arrive and be
-    // answered normally.
     helper.sendMouseClick(0, 0, helper.currentWinId());
     QTRY_VERIFY(helper.lastSwapBuffersId != firstSwapId);
     QVERIFY(!QTest::currentTestFailed());
@@ -240,9 +223,8 @@ void test_webgl::checkMissingResponseSurvived_data()
     QTest::newRow("Colors") << QFINDTESTDATA("colors.qml");
 }
 
-// Documentation: the server survives a missing swapBuffers response - it
-// waits 1000 ms, gives up and continues - and a late answer for the timed-out
-// id is ignored as stale instead of desynchronizing the response handling.
+// Missing swapBuffers response: server times out after 1000 ms; a late
+// answer for that id is ignored as stale.
 void test_webgl::checkMissingResponseSurvived()
 {
     QSignalSpy spy(&helper, &WebGLTestHelper::queryCommand);
@@ -250,15 +232,13 @@ void test_webgl::checkMissingResponseSurvived()
     QVERIFY(!QTest::currentTestFailed());
     const int firstSwapId = helper.lastSwapBuffersId;
 
-    // Drop the response to the next swapBuffers.
     helper.skipNextSwapBuffers = true;
     helper.sendMouseClick(0, 0, helper.currentWinId());
     QTRY_VERIFY(helper.lastSwapBuffersId != firstSwapId);
     QVERIFY(!QTest::currentTestFailed());
     const int skippedSwapId = helper.lastSwapBuffersId;
 
-    // Let the server's 1000 ms wait expire, then answer too late: the id has
-    // been cleaned up by then, so the answer must be ignored.
+    // Let the 1000 ms wait expire, then answer too late.
     QTest::qWait(1300);
     const QJsonDocument lateAnswer {
         QJsonObject {
@@ -269,8 +249,6 @@ void test_webgl::checkMissingResponseSurvived()
     };
     helper.sendTextMessage(lateAnswer.toJson());
 
-    // Resume normal operation: the next click's frame must still arrive and
-    // be answered.
     helper.sendMouseClick(0, 0, helper.currentWinId());
     QTRY_VERIFY(helper.lastSwapBuffersId != skippedSwapId);
     QVERIFY(!QTest::currentTestFailed());
@@ -282,10 +260,7 @@ void test_webgl::checkNoCacheHeaders_data()
     QTest::newRow("Basic scene") << QFINDTESTDATA("basic_scene.qml");
 }
 
-// Documentation: the served files (index.html, webqt.js) are compiled into
-// the plugin, so they change whenever the plugin is updated. Without
-// no-store the browser may keep a stale copy of the old client, which then
-// talks an outdated protocol to the new server.
+// Served files change with the plugin; no-store prevents stale clients.
 void test_webgl::checkNoCacheHeaders()
 {
     for (const auto &path : { QStringLiteral("/"), QStringLiteral("/webqt.js") }) {

@@ -32,11 +32,9 @@
 
 #include <QTest>
 
-// Unit test for QWebGLHttpServer's custom-request-device polling: the
-// server must push newly produced device data to a connected client, and
-// must stop polling (and not touch the device) once that client
-// disconnects. Runs standalone with QCoreApplication, without the webgl
-// platform plugin being loaded.
+// QWebGLHttpServer custom-device polling: push new data to connected
+// clients, stop (without touching the device) on disconnect. Standalone,
+// no platform plugin.
 class test_httpserver : public QObject
 {
     Q_OBJECT

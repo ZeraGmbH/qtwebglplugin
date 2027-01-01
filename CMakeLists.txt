@@ -29,12 +29,7 @@ find_package(${QTX} COMPONENTS
     ThemeSupport
     CONFIG REQUIRED)
 
-# Single source of truth for where the qwebgl platform plugin is built. The
-# plugin target outputs into ${WEBGL_PLUGINS_DIR}/platforms (see plugin/),
-# and the integration tests are handed the same absolute path as the
-# WEBGL_PLUGINS_DIR compile define. Loading the plugin from the build tree
-# therefore needs no hardcoded relative ".." paths that would silently break
-# whenever the source or build layout changes.
+# Where the qwebgl plugin is built; plugin and tests share this path.
 set(WEBGL_PLUGINS_DIR "${CMAKE_BINARY_DIR}/plugins")
 
 # The code must not rely on Qt's Java-style iterators or foreach.

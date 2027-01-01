@@ -13,11 +13,8 @@
 #include <QtTest/qtestcase.h>
 #include <QWebSocket>
 
-// Emulates the browser client of the qwebgl platform plugin: it starts the
-// application under test (qmlscene with QT_QPA_PLATFORM=webgl), connects to
-// it over websocket, parses the GL commands it receives and answers the
-// queries that expect a response. The integration tests drive a scene through
-// this helper and assert on the observed protocol state and signals.
+// Emulates the browser client: starts the app under test (qmlscene with
+// QT_QPA_PLATFORM=webgl), parses GL commands and answers queries.
 class WebGLTestHelper : public QObject
 {
     Q_OBJECT
@@ -25,21 +22,17 @@ class WebGLTestHelper : public QObject
 public:
     explicit WebGLTestHelper(QObject *parent = nullptr);
 
-    // Starts the application under test and connects to it as a browser
-    // would. Fails (with a reason logged) when the port is occupied, the
-    // application cannot be started, or the connection cannot be set up.
+    // Start the app and connect as a browser would; false on failure.
     bool start(const QString &sceneFile, quint16 port);
-    // Kills the application and closes the browser connection.
+    // Kill the app and close the browser connection.
     void stop();
-    // Closes the browser connection and re-establishes it; the application
-    // keeps running (simulates a browser page reload).
+    // Re-establish the browser connection (page reload); app keeps running.
     bool reconnect();
 
     void sendMouseClick(quint32 x, quint32 y, int winId);
     void sendTextMessage(const QString &message);
     bool findSwapBuffers(const QSignalSpy &spy);
-    // Parses a binary message the way live traffic is parsed; exposed so
-    // tests can feed it synthetic messages.
+    // Parse a binary message as live traffic is; tests feed synthetic ones.
     void parseBinaryMessage(const QByteArray &data);
 
     // The winId of the context the server most recently made current, or -1.
@@ -47,12 +40,12 @@ public:
     bool hasTextures() const;
 
     // Protocol state observed across messages; reset by start().
-    QStringList functions;            // functions the server supports (connect message)
-    QSet<QString> commandHistory;     // functions that arrived without a response id
-    QSet<QString> queryHistory;       // functions that arrived with a response id
-    int maxRecordsPerMessage = 0;     // largest record batch seen in one message
-    int lastSwapBuffersId = -1;       // id of the most recent swapBuffers query
-    bool skipNextSwapBuffers = false; // deliberately leave one swapBuffers response out
+    QStringList functions;
+    QSet<QString> commandHistory;
+    QSet<QString> queryHistory;
+    int maxRecordsPerMessage = 0;
+    int lastSwapBuffersId = -1;
+    bool skipNextSwapBuffers = false;
 
 signals:
     void command(const QString &name, const QVariantList &parameters);
@@ -107,10 +100,8 @@ private:
         return nullptr;
     }
 
-    // The glGen*/glCreate* commands now carry the ids the server allocated
-    // (dense per context, starting at 1; see QWebGLContextPrivate). Register
-    // the objects in arrival order so that pointer() (id -> index + 1) stays
-    // valid; a non-dense id means server and test disagree about the protocol.
+    // Server allocates glGen*/glCreate* ids (dense per context, from 1).
+    // Register in arrival order so pointer() (id -> index + 1) stays valid.
     template <typename Struct>
     void registerAllocatedId(const QVariantList &parameters, QList<Struct> &container)
     {

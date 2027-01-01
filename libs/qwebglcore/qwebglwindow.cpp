@@ -73,9 +73,8 @@ void QWebGLWindow::create()
     d->id = QWebGLWindowPrivate::nextId.fetchAndAddAcquire(1);
     qCDebug(lc, "Window %d created", d->id);
 
-    // Save the original surface type before changing to OpenGLSurface.
     d->raster = (window()->surfaceType() == QSurface::RasterSurface);
-    if (d->raster) // change to OpenGL, but not for RasterGLSurface
+    if (d->raster) // RasterGLSurface stays as is
         window()->setSurfaceType(QSurface::OpenGLSurface);
 
     if (window()->windowState() == Qt::WindowFullScreen) {

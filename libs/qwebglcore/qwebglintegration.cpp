@@ -106,8 +106,7 @@ void QWebGLIntegration::initialize()
     d->screen = new QWebGLScreen;
     QWindowSystemInterface::handleScreenAdded(d->screen, true);
 
-    // Created before the websocket server starts so that the monitor is in
-    // place for the first client that connects; it lives on this thread.
+    // Before the websocket server starts, so it exists for the first client.
     d->clientMonitor = new QWebGLClientMonitor;
 
     d->webSocketServer = new QWebGLWebSocketServer(d->wssPort);
@@ -244,13 +243,9 @@ QPlatformWindow *QWebGLIntegration::createPlatformWindow(QWindow *window) const
     };
     d->sendMessage(socket, QWebGLWebSocketServer::MessageType::CreateCanvas, values);
 
-    // Capture the socket as a QPointer and keep the connection handle with
-    // the ClientData (see registerTitleChangedConnection): a raw capture
-    // would send to a freed QWebSocket once the browser disconnects and
-    // clientDisconnected() deleteLater()s it, if the (still open) window's
-    // title changes afterwards. clientDisconnected() drops this connection
-    // before that can happen; the QPointer covers the remaining window
-    // between disconnect and destruction.
+    // QPointer + stored connection handle: the socket is deleteLater()d on
+    // disconnect, so a raw capture could send to a freed socket if the
+    // window's title changes afterwards.
     const QPointer<QWebSocket> clientSocket(socket);
     const auto titleConnection = QObject::connect(window, &QWindow::windowTitleChanged, window,
                                                   [d, clientSocket, winId](const QString &title) {
@@ -389,8 +384,7 @@ void QWebGLIntegrationPrivate::clientConnected(QWebSocket *socket,
     clients.mutex.unlock();
     QWindowSystemInterface::handleScreenAdded(client.platformScreen, true);
     if (clientMonitor) {
-        // Runs on the websocket server thread; the monitor lives on the main
-        // thread, so hand the address over with a queued invocation.
+        // Websocket thread -> monitor on main thread: queue it.
         QMetaObject::invokeMethod(clientMonitor, "onClientConnected",
                                   Qt::QueuedConnection,
                                   Q_ARG(QString, socket->peerAddress().toString()));
@@ -410,9 +404,7 @@ void QWebGLIntegrationPrivate::clientDisconnected(QWebSocket *socket)
     clients.mutex.lock();
     auto it = std::find_if(clients.list.begin(), clients.list.end(), predicate);
     if (it != clients.list.end()) {
-        // Drop the title-forwarding connections first: the socket is
-        // deleteLater()d by the websocket server after this returns, so
-        // no windowTitleChanged may reach sendMessage() for it afterwards.
+        // Drop title connections first: socket is deleteLater()d on return.
         for (const auto &connection : qAsConst(it->titleChangedConnections))
             QObject::disconnect(connection);
         for (const QWebGLWindow *platformWindow : qAsConst(it->platformWindows)) {
@@ -423,7 +415,7 @@ void QWebGLIntegrationPrivate::clientDisconnected(QWebSocket *socket)
     }
     clients.mutex.unlock();
     if (clientMonitor) {
-        // See clientConnected(): queued hand-over to the main thread.
+        // See clientConnected().
         QMetaObject::invokeMethod(clientMonitor, "onClientDisconnected",
                                   Qt::QueuedConnection,
                                   Q_ARG(QString, ipAddress));
@@ -528,13 +520,7 @@ void QWebGLIntegrationPrivate::handleGlResponse(const QJsonObject &object)
     const auto value = object["value"].toVariant();
     const int responseId = id.toInt();
     if (!pendingResponses.contains(responseId)) {
-        // Stale or unknown response: the corresponding GL call has already
-        // timed out and been cleaned up (or its response was discarded on
-        // purpose, e.g. swapBuffers), or the browser lost sync and answered
-        // with a wrong id. This is expected and benign, e.g. when the browser
-        // tab was hidden in the background and throttled its JavaScript. The
-        // message has already been logged above, so just ignore it instead of
-        // tripping an assert or polluting the map.
+        // Stale/unknown (timed out, discarded, or wrong id): benign, ignore.
         return;
     }
     receivedResponses.insert(responseId, value);
@@ -719,10 +705,8 @@ void QWebGLIntegrationPrivate::handleKeyboard(const ClientData &clientData,
         key = *specialKey;
         string.clear();
 
-        // special case: match Qt's behavior on other platforms and differentiate:
-        // * "Enter": Qt::Key_Return
-        // * "NumpadEnter": Qt::Key_Enter
-        // TODO: consider whether "code" could be used rather than "keyName" above
+        // Match other platforms: code "Enter" -> Key_Return, NumpadEnter stays Key_Enter.
+        // TODO: consider using "code" instead of "key" above
         if (key == Qt::Key_Enter && object.value("code").toString() == QStringLiteral("Enter"))
             key = Qt::Key_Return;
     }

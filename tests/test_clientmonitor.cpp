@@ -26,8 +26,7 @@ void test_clientmonitor::checkClientIpAddresses()
     QWebGLClientMonitor *monitor = static_cast<QWebGLClientMonitor *>(nativeInterface->nativeResourceForIntegration("webglClientMonitor"));
     QSignalSpy spy(monitor, &QWebGLClientMonitor::sigClientConnectedChanged);
 
-    // Connect the way a browser does: the served webqt.js says which
-    // websocket port to use, and a "connect" message registers the client.
+    // Via webqt.js (websocket port) + a "connect" message.
     QNetworkReply *reply = m_networkAccessManager.get(QNetworkRequest(QUrl(QStringLiteral("http://127.0.0.1:%1/webqt.js").arg(PORT))));
     QSignalSpy replyFinishedSpy(reply, &QNetworkReply::finished);
     QVERIFY(replyFinishedSpy.wait(5000));
@@ -58,7 +57,6 @@ void test_clientmonitor::checkClientIpAddresses()
     QCOMPARE(ipAddresses.size(), 1);
     QVERIFY(QHostAddress(ipAddresses.first()).isLoopback());
 
-    // Disconnecting removes the address again and emits the signal once more.
     m_webSocket.close();
     QTRY_COMPARE(spy.count(), 2);
     QCOMPARE(monitor->clientIpAddresses().size(), 0);
@@ -66,16 +64,11 @@ void test_clientmonitor::checkClientIpAddresses()
 
 int main(int argc, char *argv[])
 {
-    // Run in-process as the webgl platform application: the platform plugin
-    // and its servers start with the QGuiApplication constructor, so the
-    // environment must be set up before that. The port differs from
-    // test_webgl's, so both tests can run at the same time.
+    // In-process as the platform app: env must be set before QGuiApplication.
+    // Port differs from test_webgl's so both can run in parallel.
     qputenv("QT_QPA_PLATFORM", QByteArrayLiteral("webgl:port=" QT_STRINGIFY(PORT)));
 #ifdef WEBGL_PLUGINS_DIR
     if (qEnvironmentVariableIsEmpty("QT_PLUGIN_PATH")) {
-        // WEBGL_PLUGINS_DIR is the build tree's plugins directory, set by
-        // CMake to the same location the qwebgl target outputs to (mirrors
-        // webgl-testlib's fallback).
         const QString pluginsDir = QString::fromLatin1(WEBGL_PLUGINS_DIR);
         if (QDir(pluginsDir).exists())
             qputenv("QT_PLUGIN_PATH", pluginsDir.toLocal8Bit());

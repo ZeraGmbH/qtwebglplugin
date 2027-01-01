@@ -8,27 +8,19 @@
 
 QT_BEGIN_NAMESPACE
 
-// Keeps track of the browser clients connected to the qwebgl platform
-// plugin and exposes them to the hosting application. The application
-// obtains the monitor from the plugin's native interface:
+// Browser clients connected to the qwebgl plugin, exposed via the
+// native interface:
 //
-//     auto *monitor = static_cast<QWebGLClientMonitor *>(QGuiApplication::platformNativeInterface()
-//                                                         ->nativeResourceForIntegration("webglClientMonitor"));
+//     auto *monitor = static_cast<QWebGLClientMonitor *>(
+//         QGuiApplication::platformNativeInterface()
+//             ->nativeResourceForIntegration("webglClientMonitor"));
 //
-// The monitor class lives in the qwebglclientmonitor library that both
-// the plugin and the application link against, so the application
-// connects to sigClientConnectedChanged() with the compiler-checked
-// function pointer syntax and reads clientIpAddresses() directly.
-//
-// The monitor lives on the main thread. The plugin feeds it from the
-// websocket server thread through queued invocations of the onClient...
-// slots, so the property and the signal are always observed on the main
-// thread.
+// Lives on the main thread; fed from the websocket thread via queued
+// invocations of the onClient... slots.
 class QWEBGLCLIENTMONITOR_EXPORT QWebGLClientMonitor : public QObject
 {
     Q_OBJECT
-    //! The address of every connected client, one entry per connection (the
-    //! same address can appear twice while two clients share it).
+    //! Address of every connected client, one entry per connection.
     Q_PROPERTY(QStringList clientIpAddresses READ clientIpAddresses NOTIFY sigClientConnectedChanged)
 public:
     explicit QWebGLClientMonitor(QObject *parent = nullptr);

@@ -80,7 +80,7 @@ QVariant readNext(const QByteArray &data, QDataStream &stream, quint32 &offset)
     char type;
     offset += quint32(stream.readRawData(&type, 1));
     switch (type) {
-    case 'n': return QVariant(); // null parameter, no payload follows
+    case 'n': return QVariant();
     case 'i': return readNext<qint32>(stream, offset);
     case 'u': return readNext<quint32>(stream, offset);
     case 'd': return readNext<double>(stream, offset);
@@ -92,9 +92,7 @@ QVariant readNext(const QByteArray &data, QDataStream &stream, quint32 &offset)
     return QVariant();
 }
 
-// Reads parameters until the last four bytes before 'end', leaving room for
-// the end-of-record magic. Used for records inside a batched message, where
-// the end of the message is not the end of the record.
+// Read parameters until 4 bytes before 'end' (room for the magic).
 QVariantList readUntil(const QByteArray &data, QDataStream &stream, quint32 &offset, quint32 end)
 {
     QVariantList parameters;

@@ -38,10 +38,8 @@
 
 #include <cstring>
 
-// A stream-like device: produced data becomes available to read() until
-// drained, like a serial/socket source. (A QBuffer cannot model this:
-// bytesAvailable() is size - position, so writing after a readAll()
-// leaves nothing "available".)
+// Stream-like device: produced data is available until drained.
+// (QBuffer cannot model this: bytesAvailable() is size - position.)
 class PollDevice : public QIODevice
 {
     Q_OBJECT
@@ -54,8 +52,7 @@ public:
 
     QByteArray unread() const { return m_data; }
 
-    // QIODevice's default returns 0 for sequential devices; the server
-    // polls this to decide whether there is new data to push.
+    // Server polls this for new data.
     qint64 bytesAvailable() const override { return m_data.size(); }
 
 protected:
@@ -77,8 +74,7 @@ private:
 
 void test_httpserver::customDevicePollingStopsOnDisconnect()
 {
-    // No QWebGLWebSocketServer: the custom-device path never touches it.
-    QWebGLHttpServer server(nullptr);
+    QWebGLHttpServer server(nullptr); // custom-device path needs no websocket server
     QVERIFY(server.listen(QHostAddress::LocalHost, 0));
     QVERIFY(server.serverPort() != 0);
 
@@ -98,16 +94,13 @@ void test_httpserver::customDevicePollingStopsOnDisconnect()
     QTest::qWait(100);
     QVERIFY(client.readAll().contains("initial\n"));
 
-    // Newly produced data is pushed to the still-connected client by the
-    // 1-second poll timer.
+    // Pushed to the connected client by the 1-second poll timer.
     device.produce("polled\n");
     QVERIFY(readyRead.wait(3000));
     QTest::qWait(100);
     QVERIFY(client.readAll().contains("polled\n"));
 
-    // After disconnecting, the server-side socket is deleteLater()d.
-    // The poll timer must go away with it: further device data must
-    // neither be drained nor written to the freed socket.
+    // Poll timer must die with the server-side socket (deleteLater()).
     client.disconnectFromHost();
     QTRY_VERIFY(client.state() == QTcpSocket::UnconnectedState);
     QTest::qWait(300); // let the server-side deleteLater() run

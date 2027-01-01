@@ -34,11 +34,9 @@
 #include <QTest>
 #include <QWebSocket>
 
-// Verifies the client monitor the qwebgl plugin exposes through its native
-// interface. Unlike test_webgl, this test runs in-process as the platform
-// application itself (its main() selects the webgl platform before the
-// QGuiApplication is constructed) and emulates a browser client connecting
-// to it, so the monitor's property and signal can be observed directly.
+// Client monitor via the native interface. Runs in-process as the platform
+// app itself (webgl platform selected before QGuiApplication) and emulates
+// a browser client, so the monitor can be observed directly.
 class test_clientmonitor : public QObject
 {
     Q_OBJECT

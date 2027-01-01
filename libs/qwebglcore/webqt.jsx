@@ -42,16 +42,10 @@ window.onload = function () {
     var CONNECT_SERIAL = 666;
     var gl;
     var startTime = new Date();
-    // Event timestamps sent to the server must fit into a 32-bit unsigned
-    // long: on 32-bit targets (e.g. ARM) epoch milliseconds overflow and are
-    // silently truncated to 0 by QString::toULong(), which breaks Qt's
-    // double-click detection (every event looks like it happened at the same
-    // time). Send small timestamps relative to page load instead.
+    // Relative timestamps: epoch ms overflow 32-bit ulong (server uses
+    // QString::toULong()), breaking double-click detection.
     var eventTimeBase = Date.now();
-    // There is no way to get proper vsync since we have no idea when the real
-    // swap happens under the hood. What we can do is to delay the response for
-    // the eglSwapBuffer call, i.e. block the client for the given number of
-    // milliseconds on each swap.
+    // No vsync: delay the swap response by this many ms per swap.
     var SWAP_DELAY = 16; //${swap_delay};
     var contextData = { }; // context -> { shaderMap, programMap, ... }
     var currentContext = 0;
@@ -161,14 +155,11 @@ window.onload = function () {
         gl.linkProgram(program);
         gl.useProgram(program);
 
-        // look up where the vertex data needs to go.
         var positionLocation = gl.getAttribLocation(program, "a_position");
         var timeLocation = gl.getUniformLocation(program, "u_time");
         var sizeLocation = gl.getUniformLocation(program, "u_size");
 
-        // Create a buffer and put a single clipspace rectangle in
-        // it (2 triangles)
-        var buffer = gl.createBuffer();
+        var buffer = gl.createBuffer(); // clipspace rectangle (2 triangles)
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         gl.bufferData(
             gl.ARRAY_BUFFER,
@@ -338,10 +329,7 @@ window.onload = function () {
             event.returnValue = false;
         }
 
-        // handleTouch() calls preventDefault() to keep the browser from
-        // turning touches into page scrolling or pull-to-refresh gestures,
-        // so the listeners must not be passive: preventDefault() is a no-op
-        // on passive listeners.
+        // Non-passive: handleTouch() must preventDefault() scrolling.
         canvas.addEventListener("touchstart", handleTouch, { passive: false });
         canvas.addEventListener("touchend", handleTouch, { passive: false });
         canvas.addEventListener("touchcancel", handleTouch, { passive: false });
@@ -437,10 +425,8 @@ window.onload = function () {
             gl._compileShader(d.shaderMap[remoteShader].shader);
         };
 
-        // The object ids for create*/gen* are allocated server-side and sent
-        // with the command; these wrappers only create the local WebGL
-        // objects for the server-provided ids. The number of declared
-        // parameters must match what the server sends (see handleBinaryMessage).
+        // Ids are allocated server-side; wrappers only create local objects
+        // for them. Declared parameters must match what the server sends.
         gl._createProgram = gl.createProgram;
         gl.createProgram = function(id) {
             var d = contextData[currentContext];
@@ -455,11 +441,7 @@ window.onload = function () {
             d.shaderMap[id].source = "";
         };
 
-        // The server sends the list of remote ids to delete (chunked);
-        // translate them to the local WebGL buffers. Previously this
-        // wrapper declared only one parameter while the server sent two,
-        // which desynchronized the parameter parsing ("Invalid magic"/
-        // "Invalid buffer") and deleted nothing.
+        // Server sends the (chunked) list of remote ids to delete.
         gl.deleteBuffers = function(buffers) {
             var d = contextData[currentContext];
             for (var i = 0; i < buffers.length; ++i)
@@ -507,26 +489,20 @@ window.onload = function () {
         gl.framebufferRenderbuffer = function(target, attachment, renderbuffertarget, renderbuffer)
         {
             var d = contextData[currentContext];
-            // With packed depth-stencil Quick tries to attach the same renderbuffer to both
-            // the depth and stencil attachment points. WebGL does not allow this. Instead,
-            // we need to attach to the DEPTH_STENCIL attachment point.
+            // Packed depth-stencil: attach once as DEPTH_STENCIL_ATTACHMENT
+            // (WebGL forbids the same renderbuffer for both points).
             if (d.renderbufferFormat[d.boundRenderbuffer] === gl.DEPTH_STENCIL) {
                 if (attachment === gl.STENCIL_ATTACHMENT) {
                     attachment = gl.DEPTH_STENCIL_ATTACHMENT;
                 } else {
-                    // Ignore this call. Qt Quick will send a new call with STENCIL_ATTACHMENT
-                    // parameter, it will be replaced by DEPTH_STENCIL_ATTACHMENT to work-around the
-                    // browser limitation.
-                    return;
+                    return; // replaced by the STENCIL_ATTACHMENT call below
                 }
             }
             gl._framebufferRenderbuffer(target, attachment, renderbuffertarget,
                                         d.renderbufferMap[renderbuffer]);
         };
 
-        // The server allocates the ids; these wrappers receive the list of
-        // server-provided ids (chunked, see postIdListEvents on the server)
-        // and only create the local WebGL objects.
+        // Server allocates the ids; wrappers only create local objects.
         gl.genBuffers = function(buffers) {
             var d = contextData[currentContext];
             for (var i = 0; i < buffers.length; ++i)
@@ -646,11 +622,8 @@ window.onload = function () {
             return gl._isRenderbuffer(d.renderbufferMap[renderbuffer]);
         };
 
-        // The following query functions take remote object ids. Without
-        // translating them back to the local WebGL objects, the calls throw
-        // (parameter is not of the expected WebGL object type). Since the
-        // server waits for their response, such an exception would stall the
-        // whole command processing.
+        // Query functions take remote ids; translate to local objects or
+        // the call throws and stalls the server's wait.
 
         gl._isBuffer = gl.isBuffer;
         gl.isBuffer = function(buffer) {
@@ -687,26 +660,19 @@ window.onload = function () {
             return localTexture ? gl._isTexture(localTexture) : false;
         };
 
-        // WebGL has no getBufferParameteriv; the equivalent is
-        // getBufferParameter (without the target parameter). Both formal
-        // parameters are declared so that the command deserializer consumes
-        // exactly the parameters sent by the server.
+        // No getBufferParameteriv in WebGL; declare both parameters so the
+        // deserializer consumes what the server sends.
         gl.getBufferParameteriv = function(target, pname) {
             return gl.getBufferParameter(pname);
         };
 
-        // WebGL's readPixels returns undefined, but the server expects a
-        // response (the pixel data). The response channel is JSON text, so
-        // returning raw bytes is not practical. Respond with an empty value
-        // so that the server does not wait forever; callers that rely on the
-        // pixel data (e.g. QtCharts GL series selection) degrade gracefully.
+        // Server waits for a (JSON) response; return empty so it doesn't hang.
         gl.readPixels = function(x, y, width, height, format, type) {
             return "";
         };
 
-        // The server expects { rtype, rsize, rname } for active attributes
-        // and uniforms. bufSize is sent by the server but not needed here;
-        // it is declared so that the parameter count matches.
+        // Server expects { rtype, rsize, rname }; declare bufSize to match
+        // the sent parameter count.
         gl._getActiveAttrib = gl.getActiveAttrib;
         gl.getActiveAttrib = function(program, index, bufSize) {
             var d = contextData[currentContext];
@@ -731,11 +697,8 @@ window.onload = function () {
             return { "rtype": info.type, "rsize": info.size, "rname": info.name };
         };
 
-        // The functions below are listed in commandsNeedingResponse but have
-        // no client implementation under the name the server uses (WebGL
-        // names differ, e.g. there is no getTexParameteriv). Calling them
-        // threw a TypeError and - because the server waits for a response -
-        // killed the whole command queue. Provide the missing mappings.
+        // WebGL names differ (no getTexParameteriv etc.); map to the
+        // WebGL names or the missing call throws and stalls the queue.
 
         gl.getTexParameterfv = function(target, pname) {
             return gl.getTexParameter(pname);
@@ -946,12 +909,8 @@ window.onload = function () {
     var commandsNeedingResponse = {
         "swapBuffers": undefined,
         "checkFramebufferStatus": undefined,
-        // createProgram, createShader, genBuffers, genFramebuffers,
-        // genRenderbuffers and genTextures are NOT listed here anymore:
-        // the object ids are now allocated server-side and sent with the
-        // (non-blocking) creation command, so the server no longer waits
-        // for a response. Parsing a command id for them would desynchronize
-        // the command stream.
+        // glGen*/glCreate* excluded: ids are allocated server-side and
+        // sent with the (non-blocking) creation command.
         "getAttachedShaders": undefined,
         "getAttribLocation": undefined,
         "getBooleanv": undefined,
@@ -975,13 +934,8 @@ window.onload = function () {
         "getShaderSource": undefined,
         "getShaderInfoLog": undefined,
         "isRenderbuffer": undefined,
-        // The functions below are blocking on the server side (the server
-        // waits for their response), but were missing here. Their command id
-        // was not parsed, so they were never executed promptly and the server
-        // waited forever for a response that was never sent - desynchronizing
-        // the command stream and hanging the render thread. QtCharts triggers
-        // several of these (e.g. readPixels for series selection on mouse
-        // events), which is why chart interaction froze the remote.
+        // Also blocking server-side; the id must be parsed so the server
+        // gets a response.
         "getActiveAttrib": undefined,
         "getActiveUniform": undefined,
         "getBufferParameteriv": undefined,
@@ -1052,10 +1006,8 @@ window.onload = function () {
             try {
                 response = gl[obj.function].apply(gl, obj.parameters);
             } catch (e) {
-                // A single failing command (e.g. an unsupported parameter
-                // value) must not kill the whole queue. If the server waits
-                // for a response to this command, send a fallback value so
-                // that it does not hang forever.
+                // One failing command must not kill the queue; answer
+                // blocking commands with a fallback so the server doesn't hang.
                 console.error("Exception while executing gl." + obj.function + ": " + e);
                 if (obj.id !== undefined)
                     sendResponse(obj.id, 0);
@@ -1071,11 +1023,7 @@ window.onload = function () {
     };
 
     var handleBinaryMessage = function (event) {
-        // The server batches GL commands: one message contains a sequence of
-        // length-prefixed records [quint32 recordSize][record], where a
-        // record is a function index, an optional response id, the
-        // parameters and the end-of-record magic. Parse and dispatch them
-        // in order.
+        // Batched records: [quint32 size][index, optional id, params, magic].
         var view = new DataView(event.data);
         var byteLength = event.data.byteLength;
         var offset = 0;
@@ -1204,18 +1152,15 @@ window.onload = function () {
                     var frameTime = performance.now() - t0;
                     if (DEBUG)
                         console.log("Swap time: " + frameTime + " ms.");
-                    // Capture the id: the timer fires after the batch loop
-                    // has moved on to later records.
+                    // Capture the id: the timer fires after the batch loop.
                     setTimeout((function (id) {
                         return function () { sendResponse(id, 1); };
                     })(obj.id), Math.max(SWAP_DELAY - frameTime, 0));
-                    // have preserved swap and now we need to clear for real
                 } else {
                     handleGlesMessage(obj);
                 }
             } catch (e) {
-                // A single malformed record must not kill the rest of the
-                // batch; skip to the next record boundary.
+                // Skip to the next record boundary; don't kill the batch.
                 console.error("Exception while handling GL command: " + e);
             }
             offset = recordEnd;
@@ -1223,19 +1168,13 @@ window.onload = function () {
     };
 
     var handleGlesMessage = function (obj) {
-        // A GLES call. Unfortunately WebGL swaps when the control gets back to
-        // the event loop. This is totally retarded. So we queue the commands up
-        // and issue them when receiving a function that needs a response. This
-        // does not solve the problem and still needs preserved swap to be safe
-        // since eglSwapBuffers is not the only command that expects a response,
-        // but is more efficient than issuing everything from here.
+        // Queue commands; flush when a response-needing function arrives
+        // (WebGL swaps on return to the event loop).
         var d = contextData[currentContext];
         if (d) {
             d.glCommands.push(obj);
         } else if (obj.function in commandsNeedingResponse && obj.id !== undefined) {
-            // Without context data the command can neither be queued nor
-            // executed. If the server waits for a response to this command,
-            // send a fallback value so that it does not hang forever.
+            // No context data: answer with a fallback so the server doesn't hang.
             console.error("Dropping command gl." + obj.function + ": no context data");
             sendResponse(obj.id, 0);
         }
@@ -1303,8 +1242,7 @@ window.onload = function () {
             var body = document.getElementsByTagName("body")[0];
             body.removeChild(canvas);
         } else if (obj.type === "clipboard_updated") {
-            // Opens a new window/tab and shows the current remote clipboard. There is no way to
-            // copy some text to the local clipboard without user interaction.
+            // Clipboard needs user interaction; show it in a new window.
             window.open("/clipboard", "clipboard");
         } else if (obj.type === "open_url") {
             window.open(obj.url);

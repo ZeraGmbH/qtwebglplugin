@@ -20,8 +20,6 @@ void QWebGLClientMonitor::onClientConnected(const QString &ipAddress)
 
 void QWebGLClientMonitor::onClientDisconnected(const QString &ipAddress)
 {
-    // One entry per connection: remove exactly the entry of the client that
-    // left, keeping the entries of clients that share the same address.
     ipAddresses.removeOne(ipAddress);
     emit sigClientConnectedChanged();
 }

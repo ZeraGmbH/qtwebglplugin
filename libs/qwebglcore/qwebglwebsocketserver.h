@@ -78,7 +78,7 @@ private slots:
     void onNewConnection();
     void onDisconnect();
     void onTextMessageReceived(const QString &message);
-    // Send all buffered GL commands to their sockets as single messages.
+    // Flush buffered GL commands to their sockets.
     void flushPendingGlCommands();
 
 private:

@@ -53,9 +53,6 @@ import QtQuick 2.0
 Rectangle {
     property int activePageCount: 0
 
-    //model is a list of {"name":"somename", "url":"file:///some/url/mainfile.qml"}
-    //function used to add to model A) to enforce scheme B) to allow Qt.resolveUrl in url assignments
-
     color: "#eee"
     function addExample(name, desc, url) {
         myModel.append({"name":name, "description":desc, "url":url})
@@ -64,8 +61,6 @@ Rectangle {
         pageComponent.createObject(pageContainer, { exampleUrl: url }).show()
     }
 
-    // The container rectangle here is used to give a nice "feel" when
-    // transitioning into an example.
     Rectangle {
         anchors.fill: parent
         color: "black"
@@ -97,7 +92,6 @@ Rectangle {
             height: parent.height - bar.height
             color: "white"
             MouseArea{
-                //Eats mouse events
                 anchors.fill: parent
             }
             Loader{

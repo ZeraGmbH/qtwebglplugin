@@ -10,10 +10,8 @@ target_include_directories(webgl-testlib PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
     )
 
-# The testlib tells the qmlscene child process where the qwebgl plugin is
-# built (WEBGL_PLUGINS_DIR, see the top-level CMakeLists.txt) so it can load
-# it from the build tree when the environment does not already provide
-# QT_PLUGIN_PATH.
+# WEBGL_PLUGINS_DIR: plugin location for the qmlscene child process,
+# unless QT_PLUGIN_PATH is already set.
 target_compile_definitions(webgl-testlib PRIVATE
     WEBGL_PLUGINS_DIR="${WEBGL_PLUGINS_DIR}"
     )

@@ -69,10 +69,7 @@ class QWebGLWebSocketServerPrivate
 public:
     QWebSocketServer *server = nullptr;
     quint16 initialPort = 0;
-    // GL commands are buffered per socket and sent as single messages to
-    // reduce the number of websocket frames. Commands that await a response
-    // (and swapBuffers in particular) trigger an immediate flush, so a
-    // frame's commands reach the browser in one burst.
+    // Buffered per socket, sent as one message; blocking commands flush now.
     QHash<QWebSocket *, QByteArray> pendingGlCommands;
     QTimer *flushTimer = nullptr;
 };
@@ -82,9 +79,7 @@ QWebGLWebSocketServer::QWebGLWebSocketServer(quint16 port, QObject *parent) :
     d_ptr(new QWebGLWebSocketServerPrivate)
 {
     d_ptr->initialPort = port;
-    // Flush buffered GL commands on the next event loop pass, so that a
-    // burst of commands is sent as a single message. Commands awaiting a
-    // response flush immediately (see queueGlCommand).
+    // Flush buffered GL commands on the next event loop pass.
     d_ptr->flushTimer = new QTimer(this);
     d_ptr->flushTimer->setSingleShot(true);
     connect(d_ptr->flushTimer, &QTimer::timeout,
@@ -146,10 +141,8 @@ void QWebGLWebSocketServer::create()
     QWebGLIntegrationPrivate::instance()->waitCondition.wakeAll();
 }
 
-// Serialize a single GL command record: function index, optional response
-// id, parameters and the end-of-record magic. Records are length-prefixed
-// when they are buffered, so that the client can split a batch message
-// into individual commands.
+// One GL command record: function index, optional response id, parameters,
+// end-of-record magic. Length-prefixed when buffered.
 static QByteArray serializeGlCommand(const QVariantMap &values)
 {
     const auto functionName = values["function"].toString().toUtf8();
@@ -228,8 +221,7 @@ void QWebGLWebSocketServer::queueGlCommand(QWebSocket *socket, const QVariantMap
     batched.append(record);
     d->pendingGlCommands[socket].append(batched);
     if (values.contains("id")) {
-        // The render thread waits for a response to this command; send the
-        // buffer immediately instead of waiting for the batching timer.
+        // Render thread waits for this response; flush now.
         flushSocketGlCommands(socket);
     } else if (!d->flushTimer->isActive()) {
         d->flushTimer->start(0);
@@ -243,14 +235,11 @@ void QWebGLWebSocketServer::flushSocketGlCommands(QWebSocket *socket)
     if (it == d->pendingGlCommands.end())
         return;
     if (socket->state() != QAbstractSocket::ConnectedState) {
-        // The socket is gone; drop what was buffered for it.
         d->pendingGlCommands.erase(it);
         return;
     }
     if (!it->isEmpty()) {
-        // QByteArray is implicitly shared, so this is a refcount bump rather
-        // than a copy; clear() releases our reference and the payload stays
-        // alive until sendBinaryMessage() is done with it.
+        // Implicitly shared: clear() drops only our reference.
         const QByteArray payload = *it;
         it->clear();
         socket->sendBinaryMessage(payload);
@@ -277,8 +266,7 @@ void QWebGLWebSocketServer::sendMessage(QWebSocket *socket,
         queueGlCommand(socket, values);
         return;
     }
-    // Send buffered GL commands before any other message, so that the
-    // client sees everything in order.
+    // Flush buffered GL commands first to keep ordering.
     flushSocketGlCommands(socket);
     QString typeString;
     switch (type) {
@@ -287,7 +275,6 @@ void QWebGLWebSocketServer::sendMessage(QWebSocket *socket,
         qCDebug(lc) << "Sending connect to " << socket << values;
         break;
     case MessageType::GlCommand:
-        // Handled above.
         break;
     case MessageType::CreateCanvas:
         qCDebug(lc) << "Sending create_canvas to " << socket << values;

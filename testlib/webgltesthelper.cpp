@@ -17,14 +17,9 @@
 #include <algorithm>
 #include <limits>
 
-// Must mirror the server's blocking set exactly: the postEventAndQuery()
-// functions in qwebglcontext.cpp plus swapBuffers (which waits with
-// createEvent(..., wait=true)). Records for these functions carry a response
-// id; if the two sets diverge, the id bytes get parsed as parameters and the
-// whole record stream desynchronizes.
-// createProgram, createShader, genBuffers, genFramebuffers,
-// genRenderbuffers and genTextures are deliberately absent: their ids are
-// now allocated server-side and travel with the (non-blocking) command.
+// Must mirror the server's blocking set exactly (postEventAndQuery() plus
+// swapBuffers): records carry a response id, so divergence desynchronizes
+// the stream. glGen*/glCreate* are absent: ids are allocated server-side.
 static const QSet<QString> &commandsNeedingResponse()
 {
     static const QSet<QString> set {
@@ -108,11 +103,8 @@ bool WebGLTestHelper::start(const QString &sceneFile, quint16 port)
     process.setProgram(QLibraryInfo::location(QLibraryInfo::BinariesPath) + QChar('/')
                        + executableName);
     process.setArguments(QStringList { QDir::toNativeSeparators(sceneFile) });
-    // Make the webgl platform plugin discoverable by the qmlscene child
-    // process: WEBGL_PLUGINS_DIR is the build tree's plugins directory, set
-    // by CMake to the same location the qwebgl target outputs to. An
-    // explicitly provided QT_PLUGIN_PATH (e.g. from a run configuration)
-    // takes precedence.
+    // WEBGL_PLUGINS_DIR (build-tree plugins dir) unless QT_PLUGIN_PATH
+    // is already set.
     QStringList environment = QProcess::systemEnvironment();
 #ifdef WEBGL_PLUGINS_DIR
     const bool hasPluginPath = std::any_of(environment.cbegin(), environment.cend(),
@@ -141,10 +133,7 @@ bool WebGLTestHelper::start(const QString &sceneFile, quint16 port)
     });
 #endif // defined(QT_DEBUG)
 
-    // qmlscene needs some time to start up before it opens the port, and a
-    // connection attempt fails fast (connection refused) while nothing is
-    // listening yet - so keep retrying for up to 5 seconds, like the
-    // original QTRY_VERIFY(tryToConnect()) did.
+    // Retry for 5 s while qmlscene starts and opens the port.
     QElapsedTimer startupWait;
     startupWait.start();
     while (!tryToConnect(port)) {
@@ -155,7 +144,6 @@ bool WebGLTestHelper::start(const QString &sceneFile, quint16 port)
         QTest::qWait(50);
     }
 
-    // The served webqt.js tells the browser which websocket port to use.
     auto reply = manager.get(QNetworkRequest(QUrl(QString("http://localhost:%1/webqt.js").arg(port))));
     QSignalSpy replyFinishedSpy(reply, &QNetworkReply::finished);
     if (!replyFinishedSpy.wait(5000)) {
@@ -223,11 +211,8 @@ void WebGLTestHelper::sendMouseEvent(Qt::MouseButtons buttons, quint32 x, quint3
             { QLatin1String("layerY"), int(y) },
             { QLatin1String("clientX"), int(x) },
             { QLatin1String("clientY"), int(y) },
-            // The server parses this with QString::toULong(): epoch
-            // milliseconds overflow 32-bit unsigned long (e.g. on ARM) and
-            // arrive as 0, which made every second click look like a double
-            // click. Send small timestamps relative to page load instead,
-            // like the browser client does.
+            // Relative timestamps: epoch ms overflow 32-bit ulong
+            // (server uses QString::toULong()).
             { QLatin1String("time"), QString::number(eventClock.elapsed()) },
             { QLatin1String("name"), winId }
         }
@@ -256,9 +241,7 @@ bool WebGLTestHelper::hasTextures() const
     return !textures.isEmpty();
 }
 
-// The server creates a fresh context for every (re)connection: its object id
-// counters restart at 1, so the id -> index mapping built from the
-// server-allocated ids has to start over.
+// Fresh context per (re)connection: id counters restart at 1.
 void WebGLTestHelper::resetContextState()
 {
     contexts.clear();
@@ -274,7 +257,6 @@ void WebGLTestHelper::resetContextState()
 bool WebGLTestHelper::findSwapBuffers(const QSignalSpy &spy)
 {
     return std::find_if(spy.cbegin(), spy.cend(), [](const QList<QVariant> &list) {
-        // Our connect message changed the scene's size, forcing a swapBuffers() call.
         return list.first() == QLatin1String("swapBuffers");
     }) != spy.cend();
 }
@@ -316,12 +298,8 @@ void WebGLTestHelper::parseTextMessage(const QString &text)
     }
 }
 
-// The server batches GL commands: one websocket message contains a sequence
-// of length-prefixed records [quint32 recordSize][record], so that a frame's
-// commands reach the client in one burst. Split them up and parse each one.
-// This function gets called inside a QTRY_* that is subject to
-// a QEXPECT_FAIL, which treats QCOMPARE and QVERIFY specially, so we have to
-// avoid using those.
+// Split a batched message ([quint32 size][record] each) and parse each
+// record. Called inside QTRY_*/QEXPECT_FAIL: use qFail, not QCOMPARE/QVERIFY.
 void WebGLTestHelper::parseBinaryMessage(const QByteArray &data)
 {
     QDataStream stream(data);
@@ -345,9 +323,8 @@ void WebGLTestHelper::parseBinaryMessage(const QByteArray &data)
     maxRecordsPerMessage = qMax(maxRecordsPerMessage, recordCount);
 }
 
-// Parses one record of a (possibly batched) message: function index,
-// optional response id, parameters and the end-of-record magic. Returns
-// false on protocol violations, which have been reported already.
+// Parse one record (index, optional response id, parameters, magic).
+// Returns false on protocol violation (already reported).
 bool WebGLTestHelper::parseGlRecord(const QByteArray &data, QDataStream &stream,
                                     quint32 &offset, quint32 recordEnd)
 {
@@ -365,8 +342,7 @@ bool WebGLTestHelper::parseGlRecord(const QByteArray &data, QDataStream &stream,
         }
         function = functions[functionIndex];
         if (commandsNeedingResponse().contains(function)) {
-            // Blocking commands carry the id the server waits for; records
-            // without an id would otherwise desynchronize the stream.
+            // Blocking: read the response id the server waits for.
             stream >> id;
             offset += sizeof(quint32);
         }
@@ -440,11 +416,8 @@ bool WebGLTestHelper::parseGlRecord(const QByteArray &data, QDataStream &stream,
             }
             shader->source = parameters[1].toString();
         } else if (function == "makeCurrent") {
-            // parameters: [context id, width, height, winId]. Match the
-            // context registered for this window by winId value: winIds keep
-            // increasing across reconnects, so they are not list indexes.
-            // doneCurrent() arrives as makeCurrent with winId 0 and clears
-            // the current context again.
+            // [context id, width, height, winId]; match by winId value
+            // (not list index). winId 0 (doneCurrent) clears the context.
             const auto winId = parameters.value(3).toInt();
             currentContext = nullptr;
             for (auto &context : contexts) {
@@ -462,7 +435,6 @@ bool WebGLTestHelper::parseGlRecord(const QByteArray &data, QDataStream &stream,
         } else if (function == "createProgram") {
             registerAllocatedId(parameters, programs);
         } else if (function == "createShader") {
-            // parameters: [type, id]
             const auto shaderId = parameters.value(1).toUInt();
             if (int(shaderId) != shaders.size() + 1) {
                 QTest::qFail(qPrintable(QStringLiteral("createShader id %1 does not continue the dense sequence (expected %2)")
@@ -512,26 +484,19 @@ bool WebGLTestHelper::parseGlRecord(const QByteArray &data, QDataStream &stream,
                     retval = i;
             }
             if (retval.isNull())
-                // Not found (or no program yet): answer 0 instead of null so
-                // that the server does not stall for the response timeout.
+                // Answer 0, not null (null = not answered yet).
                 retval = QJsonValue(0);
         } else if (function == "swapBuffers") {
             lastSwapBuffersId = id;
             if (skipNextSwapBuffers) {
-                // Deliberately leave this response out: the server waits 1000
-                // ms for it, gives up and continues. A late answer for this
-                // id is then ignored as stale.
+                // Skip the response: server times out after 1000 ms.
                 skipNextSwapBuffers = false;
                 return true;
             }
-            // The value is never read (the server only waits to be woken
-            // up), so null is fine here - unlike for the other queries,
-            // where a null value would be treated as "not answered yet".
+            // Value unread (server only waits), so null is safe here.
         } else {
-            // Unemulated blocking call: answer with a non-null value and keep
-            // the stream flowing. JSON null maps to a null QVariant, which the
-            // server's wait loop treats as "no answer yet" and spins for the
-            // full response timeout (5 s by default).
+            // Unemulated blocking call: answer non-null 0 (null = not
+            // answered yet, would spin until the response timeout).
             qWarning("WebGLTestHelper: unhandled query '%s' (id %d), answering 0",
                      qPrintable(function), id);
             retval = QJsonValue(0);

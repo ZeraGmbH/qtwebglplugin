@@ -1,21 +1,7 @@
-# The webgl platform implementation: QWebGLIntegration and the QPA
-# platform classes (window, screen, OpenGL context, platform services)
-# plus the HTTP and websocket servers and the GL function-call event.
-#
-# This is a shared library, not a plugin module, so that tests and other
-# code can link it directly -- CMake refuses to link to a MODULE target,
-# which previously forced test_httpserver to link the built plugin file
-# ($<TARGET_FILE:qwebgl>) and to reach into ../plugin for its headers.
-# The plugin itself (plugin/) contains only the
-# QPlatformIntegrationPlugin factory (qwebglmain.cpp) and links this
-# library. Layout mirrors zera-classes: lib/ holds the implementation,
-# module/ holds only the factory.
-#
-# QWebGLClientMonitor deliberately lives in its own library
-# (qwebglclientmonitor): it is the public API the hosting application
-# links against, with only QtCore as a dependency. This library, by
-# contrast, uses Qt private headers and the platform-private Qt support
-# modules, so it is not a public API surface and installs no headers.
+# Platform implementation (integration, window/screen/context, HTTP and
+# websocket servers). Shared, not a MODULE, so tests can link it directly.
+# QWebGLClientMonitor is separate: public API, QtCore only; this library
+# uses Qt private headers and installs no headers.
 
 set(QWEBGLCORE_HEADERS
     qwebglcontext.h
@@ -39,9 +25,7 @@ set(QWEBGLCORE_SOURCES
     qwebglscreen.cpp
     qwebglwebsocketserver.cpp
     qwebglwindow.cpp
-    # Served by QWebGLHttpServer (:/webgl/...), which lives here, not in
-    # the plugin module. The resources are registered when this library
-    # is loaded, whether by the plugin or by a test linking it directly.
+    # Served by QWebGLHttpServer (:/webgl/...).
     webgl.qrc
     )
 
@@ -54,10 +38,7 @@ target_include_directories(qwebglcore PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
     )
 
-# PUBLIC: needed to compile against the headers above (QPA public
-# headers, QtNetwork/QtWebSockets types in the public headers).
-# PRIVATE: only used by this library's own .cpp files -- the *_p.h
-# headers and the Qt private headers they pull in.
+# PUBLIC: types in the public headers. PRIVATE: *_p.h / Qt private headers.
 target_link_libraries(qwebglcore PUBLIC
     qwebglclientmonitor
     ${QTX}::Core

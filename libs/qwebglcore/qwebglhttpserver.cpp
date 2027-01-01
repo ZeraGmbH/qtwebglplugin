@@ -224,11 +224,8 @@ void QWebGLHttpServer::answerClient(QTcpSocket *socket, const QUrl &url)
     {
         answer = QByteArrayLiteral("HTTP/1.0 200 OK \r\n");
         const auto dataSize = QString::number(data.size()).toUtf8();
-        // The served files (index.html, webqt.js) are compiled into
-        // qwebglcore, so they change whenever libqwebglcore.so is updated.
-        // Without
-        // no-store the browser may keep a stale copy of the old client,
-        // which then talks an outdated protocol to the new server.
+        // no-store: served files change with qwebglcore; a cached copy
+        // would talk an outdated protocol to the new server.
         answer += QByteArrayLiteral("Content-Type: ") + contentType + QByteArrayLiteral("\r\n") +
                   QByteArrayLiteral("Cache-Control: no-store\r\n") +
                   QByteArrayLiteral("Content-Length: ") + dataSize + QByteArrayLiteral("\r\n\r\n") +
@@ -275,13 +272,9 @@ void QWebGLHttpServer::answerClient(QTcpSocket *socket, const QUrl &url)
                                    "Content-Type: text/plain; charset=\"utf-8\"\r\n"
                                    "Connection: Keep.Alive\r\n\r\n") +
                 device->readAll();
-        // Poll the device and push new data to this client only while the
-        // connection lives. Parent the timer to the socket (not the device)
-        // so it is destroyed together with it in clientDisconnected()'s
-        // deleteLater(), and capture both endpoints as QPointers: the
-        // device may be replaced (deleteLater) and the socket may disconnect
-        // while the timer is still pending. A raw capture would dereference
-        // a freed socket/device on the next timeout.
+        // Poll while connected. Parent the timer to the socket (dies with
+        // it); capture both endpoints as QPointers -- either may be gone
+        // by the next timeout.
         auto *timer = new QTimer(socket);
         timer->setSingleShot(false);
         const QPointer<QTcpSocket> clientSocket(socket);

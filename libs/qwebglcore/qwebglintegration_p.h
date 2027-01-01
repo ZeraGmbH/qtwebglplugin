@@ -55,7 +55,7 @@
 #else
 #include <QtFontDatabaseSupport/private/qgenericunixfontdatabase_p.h>
 #include <QtEventDispatcherSupport/private/qgenericunixeventdispatcher_p.h>
-#endif // Q_OS_WIN
+#endif
 
 QT_BEGIN_NAMESPACE
 
@@ -73,8 +73,7 @@ public:
         QVector<QWebGLWindow *> platformWindows;
         QWebSocket *socket;
         QWebGLScreen *platformScreen = nullptr;
-        // windowTitleChanged connections for the platformWindows above, kept
-        // so clientDisconnected() can drop them before the socket is deleted.
+        // Kept so clientDisconnected() can drop them before the socket dies.
         QVector<QMetaObject::Connection> titleChangedConnections;
     };
 
@@ -100,10 +99,8 @@ public:
     } clients;
     mutable QVector<QWindow *> windows;
 
-    // Set when the "no connection" warning has been emitted, so that it is
-    // only logged once per disconnect episode. Reset when a new client
-    // connects. Accessed from the websocket server thread (reset) and the
-    // GL thread (exchange), hence atomic.
+    // Set once the "no connection" warning was logged; reset on connect.
+    // Atomic: reset from the websocket thread, exchanged from the GL thread.
     std::atomic_bool noConnectionWarned{false};
 
     QMutex waitMutex;
@@ -115,9 +112,8 @@ public:
     ClientData *findClientData(const QWebSocket *socket);
     ClientData *findClientData(const QPlatformSurface *surface);
     QWebGLWindow *findWindow(const ClientData &clientData, WId winId);
-    // Stores a windowTitleChanged connection for the client owning
-    // `socket`, under the clients mutex. Returns false when that client is
-    // already gone, in which case the caller must disconnect it itself.
+    // Store a title-changed connection for `socket`'s client. Returns
+    // false if the client is already gone; caller disconnects it then.
     bool registerTitleChangedConnection(QWebSocket *socket,
                                         const QMetaObject::Connection &connection) const;
 

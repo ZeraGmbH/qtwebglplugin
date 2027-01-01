@@ -80,7 +80,6 @@ struct ContextData {
     GLuint boundTexture2D = 0;
     GLenum activeTextureUnit = GL_TEXTURE0;
     GLuint boundDrawFramebuffer = 0;
-//    GLuint boundReadFramebuffer = 0;
     GLuint unpackAlignment = 4;
     struct VertexAttrib {
         VertexAttrib() : arrayBufferBinding(0), pointer(nullptr), enabled(false) { }
@@ -96,10 +95,9 @@ struct ContextData {
     QHash<GLuint, QImage> images;
     PixelStorageModes pixelStorage;
     QMap<GLenum, QVariant> cachedParameters;
-    bool defaultsWaited = false; // the default context parameters were awaited at least once
-    // Object ids are allocated server-side so that creation calls do not
-    // need a blocking round-trip to the browser; the allocated ids are
-    // sent to the browser with the (non-blocking) creation command.
+    bool defaultsWaited = false;
+    // Object ids are allocated server-side and sent with the (non-blocking)
+    // creation command, avoiding a round-trip to the browser.
     GLuint nextBufferId = 1;
     GLuint nextFramebufferId = 1;
     GLuint nextRenderbufferId = 1;
@@ -200,11 +198,9 @@ static void unlockMutex()
     mutex->unlock();
 }
 
-// Time in milliseconds after which a blocking GL call gives up waiting for
-// the browser's response. Without such a limit, a lost or desynchronized
-// response blocks the render thread forever and freezes the whole GUI.
-// Configurable via QT_WEBGL_GL_RESPONSE_TIMEOUT_MS; a value <= 0 disables
-// the timeout again.
+// Timeout (ms) for blocking GL calls; <= 0 disables it. Without one, a
+// lost response blocks the render thread forever.
+// Configurable via QT_WEBGL_GL_RESPONSE_TIMEOUT_MS.
 static int glResponseTimeoutMs()
 {
     static const int timeout = [] {
@@ -261,7 +257,6 @@ static void setVertexAttribs(QWebGLFunctionCall *event, GLsizei count)
         if (va.arrayBufferBinding == 0 && va.enabled) {
             int len = bufferSize(count, va.size, va.type, va.stride);
             event->addParameters(it.key(), va.size, int(va.type), va.normalized, va.stride);
-            // found an enabled vertex attribute that was specified with a client-side pointer
             event->addData(QByteArray(reinterpret_cast<const char *>(va.pointer), len));
         }
     }
@@ -452,11 +447,7 @@ static void warnNoConnectionOnce()
         qCWarning(lc, "Failed to post %s: no connection", qPrintable(Function->localName));
 }
 
-// The glGen*/glCreate* calls used to block on a round-trip to the browser,
-// which allocated the object ids. The ids are now allocated server-side and
-// sent to the browser with the (non-blocking) creation command. The
-// websocket serializer writes list lengths as quint8, so id lists are
-// chunked to stay below that limit.
+// Chunked: the serializer writes list lengths as quint8.
 template<const GLFunction *Function>
 static void postChunkedIdList(const GLuint *ids, int n)
 {
@@ -518,19 +509,16 @@ namespace QWebGL {
 #define IGNORE_(...)
 
 
-// Retrieve the type
-// TYPEOF( (type) name ) -> TYPEOF_( SEPARATE (type) name ) -> FIRST_ARG( type, name ) -> type
+// TYPEOF( (type) name ) -> type
 #define FIRST_ARG(ONE, ...) ONE
 #define SEPARATE(ITEM) ITEM,
 #define TYPEOF_(...) EXPAND(FIRST_ARG(__VA_ARGS__))
 #define TYPEOF(ITEM) TYPEOF_(SEPARATE ITEM)
 
-// Strip off the type, leaving just the parameter name:
+// STRIP: (type) name -> name; PAIR: (type) name -> type name
 #define STRIP(ITEM) IGNORE_ ITEM
-// PAIR( (type) name ) -> type name
 #define PAIR(ITEM) USE_ ITEM
 
-// Make a FOREACH macro
 #define FOR_1(EACH, ITEM) EACH(ITEM)
 #define FOR_2(EACH, ITEM, ...) EACH(ITEM), EXPAND(FOR_1(EACH, __VA_ARGS__))
 #define FOR_3(EACH, ITEM, ...) EACH(ITEM), EXPAND(FOR_2(EACH, __VA_ARGS__))
@@ -541,7 +529,6 @@ namespace QWebGL {
 #define FOR_8(EACH, ITEM, ...) EACH(ITEM), EXPAND(FOR_7(EACH, __VA_ARGS__))
 #define FOR_9(EACH, ITEM, ...) EACH(ITEM), EXPAND(FOR_8(EACH, __VA_ARGS__))
 #define FOR_10(EACH, ITEM, ...) EACH(ITEM), EXPAND(FOR_9(EACH, __VA_ARGS__))
-//... repeat as needed
 
 #define SELECT_BY_COUNT(_1, _2, _3, _4, _5, _6, _7, _8, _9, _10, NAME, ...) NAME
 #define FOR_EACH(action, ...) \
@@ -725,11 +712,7 @@ QWEBGL_FUNCTION_POSTEVENT(cullFace, glCullFace,
 QWEBGL_FUNCTION(deleteBuffers, void, glDeleteBuffers,
                 (GLsizei) n, (const GLuint *) buffers)
 {
-    // Send the ids as a list, like the other glDelete* calls. Previously
-    // n and the id list were sent as two parameters, but the client wrapper
-    // declared only one parameter: the client then read the parameter count
-    // from the wrong offset ("Invalid magic"/"Invalid buffer") and never
-    // deleted anything.
+    // Send the ids as one list, like the other glDelete* calls.
     postChunkedIdList<&deleteBuffers>(buffers, n);
     for (int i = 0; i < n; ++i) {
         if (currentContextData()->boundArrayBuffer == buffers[i])
@@ -789,9 +772,7 @@ QWEBGL_FUNCTION(drawArrays, void, glDrawArrays,
     if (!event)
         return;
     event->addParameters(mode, first, count);
-    // Some vertex attributes may be client-side, others may not. Therefore
-    // client-side ones need to transfer the data starting from the base
-    // pointer, not just from 'first'.
+    // Client-side attributes start at the base pointer, not at 'first'.
     setVertexAttribs(event, first + count);
     QCoreApplication::postEvent(QWebGLIntegrationPrivate::instance()->webSocketServer, event);
 }
@@ -1578,10 +1559,8 @@ void QWebGLContext::swapBuffers(QPlatformSurface *surface)
     QCoreApplication::postEvent(QWebGLIntegrationPrivate::instance()->webSocketServer, event);
     waitCondition(1000);
     unlockMutex();
-    // The response to a swapBuffers call is never retrieved via queryValue(),
-    // so discard it here; otherwise waitingIds and receivedResponses would
-    // each grow by one entry per frame. A response arriving after this point
-    // is treated as stale by handleGlResponse() and dropped as well.
+    // Discard the response (never retrieved via queryValue()); otherwise
+    // waitingIds/receivedResponses grow by one entry per frame.
     QWebGLContextPrivate::waitingIds.remove(eventId);
     {
         auto integrationPrivate = QWebGLIntegrationPrivate::instance();
@@ -1611,9 +1590,8 @@ bool QWebGLContext::makeCurrent(QPlatformSurface *surface)
     event->addInt(d->id);
     if (surface->surface()->surfaceClass() == QSurface::Window) {
         auto window = static_cast<QWebGLWindow *>(surface);
-        // Wait for the browser's default context parameters at most once:
-        // get_future() may only be called once per promise, and a browser
-        // that never sends them must not block makeCurrent() forever.
+        // Wait for default context parameters at most once (get_future()
+        // is single-use), and never block forever on a silent browser.
         if (s_contextData[id()].cachedParameters.isEmpty() && !s_contextData[id()].defaultsWaited) {
             s_contextData[id()].defaultsWaited = true;
             auto future = window->d_func()->defaults.get_future();
@@ -1720,9 +1698,6 @@ QVariant QWebGLContext::queryValue(int id)
                 || clientData->socket->state() != QAbstractSocket::ConnectedState)
             return QVariant();
         if (timeoutMs > 0 && elapsed.elapsed() > timeoutMs) {
-            // The browser did not respond, e.g. because it got out of sync
-            // or is stuck. Do not block the render thread forever: give up
-            // and let the caller fall back to the default value.
             qCWarning(lc, "Timeout after %d ms waiting for the response to GL call id %d - giving up",
                       timeoutMs, id);
             QWebGLContextPrivate::waitingIds.remove(id);
