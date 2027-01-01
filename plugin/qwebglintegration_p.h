@@ -36,6 +36,7 @@
 #include "qwebglplatformservices.h"
 #include "qwebglwebsocketserver.h"
 
+#include <QMetaObject>
 #include <QMutex>
 #include <QWaitCondition>
 #include <QtGui/qpa/qplatforminputcontextfactory_p.h>
@@ -72,6 +73,9 @@ public:
         QVector<QWebGLWindow *> platformWindows;
         QWebSocket *socket;
         QWebGLScreen *platformScreen = nullptr;
+        // windowTitleChanged connections for the platformWindows above, kept
+        // so clientDisconnected() can drop them before the socket is deleted.
+        QVector<QMetaObject::Connection> titleChangedConnections;
     };
 
     mutable QPlatformInputContext *inputContext = nullptr;
@@ -111,6 +115,11 @@ public:
     ClientData *findClientData(const QWebSocket *socket);
     ClientData *findClientData(const QPlatformSurface *surface);
     QWebGLWindow *findWindow(const ClientData &clientData, WId winId);
+    // Stores a windowTitleChanged connection for the client owning
+    // `socket`, under the clients mutex. Returns false when that client is
+    // already gone, in which case the caller must disconnect it itself.
+    bool registerTitleChangedConnection(QWebSocket *socket,
+                                        const QMetaObject::Connection &connection) const;
 
     void clientConnected(QWebSocket *socket,
                            const int width,

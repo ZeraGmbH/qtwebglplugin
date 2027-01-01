@@ -35,6 +35,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLoggingCategory>
+#include <QPointer>
 #include <QTimer>
 #include <QString>
 #include <QScreen>
@@ -243,10 +244,23 @@ QPlatformWindow *QWebGLIntegration::createPlatformWindow(QWindow *window) const
     };
     d->sendMessage(socket, QWebGLWebSocketServer::MessageType::CreateCanvas, values);
 
-    QObject::connect(window, &QWindow::windowTitleChanged, window, [=](const QString &title) {
+    // Capture the socket as a QPointer and keep the connection handle with
+    // the ClientData (see registerTitleChangedConnection): a raw capture
+    // would send to a freed QWebSocket once the browser disconnects and
+    // clientDisconnected() deleteLater()s it, if the (still open) window's
+    // title changes afterwards. clientDisconnected() drops this connection
+    // before that can happen; the QPointer covers the remaining window
+    // between disconnect and destruction.
+    const QPointer<QWebSocket> clientSocket(socket);
+    const auto titleConnection = QObject::connect(window, &QWindow::windowTitleChanged, window,
+                                                  [d, clientSocket, winId](const QString &title) {
+        if (!clientSocket)
+            return;
         const QVariantMap values{{ "title", title }, { "winId", winId }};
-        d->sendMessage(socket, QWebGLWebSocketServer::MessageType::ChangeTitle, values);
+        d->sendMessage(clientSocket, QWebGLWebSocketServer::MessageType::ChangeTitle, values);
     });
+    if (!d->registerTitleChangedConnection(socket, titleConnection))
+        QObject::disconnect(titleConnection);
     qCDebug(lcWebGL, "Created platform window %p for: %p", platformWindow, window);
     return platformWindow;
 }
@@ -332,6 +346,20 @@ QWebGLIntegrationPrivate::ClientData *QWebGLIntegrationPrivate::findClientData(
     return it != clients.list.end() ? &*it : nullptr;
 }
 
+bool QWebGLIntegrationPrivate::registerTitleChangedConnection(
+        QWebSocket *socket, const QMetaObject::Connection &connection) const
+{
+    QMutexLocker locker(&clients.mutex);
+    const auto it = std::find_if(clients.list.begin(), clients.list.end(),
+                                 [socket](const ClientData &data) {
+                                     return socket == data.socket;
+                                 });
+    if (it == clients.list.end())
+        return false;
+    it->titleChangedConnections.append(connection);
+    return true;
+}
+
 QWebGLWindow *QWebGLIntegrationPrivate::findWindow(const ClientData &clientData, WId winId)
 {
     auto &windows = clientData.platformWindows;
@@ -382,6 +410,11 @@ void QWebGLIntegrationPrivate::clientDisconnected(QWebSocket *socket)
     clients.mutex.lock();
     auto it = std::find_if(clients.list.begin(), clients.list.end(), predicate);
     if (it != clients.list.end()) {
+        // Drop the title-forwarding connections first: the socket is
+        // deleteLater()d by the websocket server after this returns, so
+        // no windowTitleChanged may reach sendMessage() for it afterwards.
+        for (const auto &connection : qAsConst(it->titleChangedConnections))
+            QObject::disconnect(connection);
         for (const QWebGLWindow *platformWindow : qAsConst(it->platformWindows)) {
             auto window = platformWindow->window();
             QTimer::singleShot(0, window, &QWindow::close);
