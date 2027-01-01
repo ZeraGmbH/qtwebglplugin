@@ -382,7 +382,7 @@ void QWebGLIntegrationPrivate::clientDisconnected(QWebSocket *socket)
     clients.mutex.lock();
     auto it = std::find_if(clients.list.begin(), clients.list.end(), predicate);
     if (it != clients.list.end()) {
-        for (auto platformWindow : it->platformWindows) {
+        for (const QWebGLWindow *platformWindow : qAsConst(it->platformWindows)) {
             auto window = platformWindow->window();
             QTimer::singleShot(0, window, &QWindow::close);
         }
@@ -602,7 +602,7 @@ void QWebGLIntegrationPrivate::handleTouch(const ClientData &clientData, const Q
 
         const QJsonArray touchChangedArray = object.value("changedTouches").toArray();
         for (const QJsonValue &touch : touchChangedArray) {
-            auto point = touchToPoint(touch);
+            QWindowSystemInterface::TouchPoint point = touchToPoint(touch);
             if (eventType == QStringLiteral("touchstart")) {
                 point.state = Qt::TouchPointPressed;
             } else if (eventType == QStringLiteral("touchend")) {
@@ -615,8 +615,9 @@ void QWebGLIntegrationPrivate::handleTouch(const ClientData &clientData, const Q
             points.append(point);
         }
 
-        for (const auto &touch : object.value("stationaryTouches").toArray()) {
-            auto point = touchToPoint(touch);
+        const QJsonArray touchStationaryArray = object.value("stationaryTouches").toArray();
+        for (const QJsonValue &touch : touchStationaryArray) {
+            QWindowSystemInterface::TouchPoint point = touchToPoint(touch);
             point.state = Qt::TouchPointStationary;
             points.append(point);
         }
