@@ -19,7 +19,6 @@ add_custom_command(TARGET qwebgl POST_BUILD
         $<TARGET_FILE_DIR:qwebgl>/webgl.json
     )
 
-# WEBGL_PLUGINS_DIR is also handed to the tests as a compile define.
 set_target_properties(qwebgl PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY ${WEBGL_PLUGINS_DIR}/platforms
     )

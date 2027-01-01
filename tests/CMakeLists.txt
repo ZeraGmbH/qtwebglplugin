@@ -29,8 +29,6 @@ function(SETUP_QTESTS)
             ${QTX}::ThemeSupport
             ${QTX}::ThemeSupportPrivate
             )
-        # WEBGL_PLUGINS_DIR: used directly by test_clientmonitor and
-        # test_touch, by webgl-testlib for the qmlscene child process.
         target_compile_definitions(${_testname} PRIVATE
             WEBGL_PLUGINS_DIR="${WEBGL_PLUGINS_DIR}"
             )

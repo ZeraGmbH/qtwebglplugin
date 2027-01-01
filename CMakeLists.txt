@@ -29,7 +29,6 @@ find_package(${QTX} COMPONENTS
     ThemeSupport
     CONFIG REQUIRED)
 
-# Where the qwebgl plugin is built; plugin and tests share this path.
 set(WEBGL_PLUGINS_DIR "${CMAKE_BINARY_DIR}/plugins")
 
 # The code must not rely on Qt's Java-style iterators or foreach.
