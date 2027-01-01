@@ -1,54 +1,22 @@
 # The qwebgl platform plugin: a QPA integration that renders a Qt Quick
 # scene in a browser tab by forwarding GL commands over websocket.
-
-set(PLUGIN_HEADERS
-    qwebglcontext.h
-    qwebglfunctioncall.h
-    qwebglhttpserver.h
-    qwebglintegration.h
-    qwebglintegration_p.h
-    qwebglplatformservices.h
-    qwebglscreen.h
-    qwebglwebsocketserver.h
-    qwebglwindow.h
-    qwebglwindow_p.h
-    )
-
-set(PLUGIN_SOURCES
-    qwebglcontext.cpp
-    qwebglfunctioncall.cpp
-    qwebglhttpserver.cpp
-    qwebglintegration.cpp
-    qwebglmain.cpp
-    qwebglplatformservices.cpp
-    qwebglscreen.cpp
-    qwebglwebsocketserver.cpp
-    qwebglwindow.cpp
-    webgl.qrc
-    )
+#
+# This module contains only the plugin interface -- the
+# QPlatformIntegrationPlugin factory in qwebglmain.cpp. All
+# implementation (QWebGLIntegration, window/screen/context, HTTP and
+# websocket servers) lives in the qwebglcore shared library, which the
+# plugin links. Layout mirrors zera-classes: module/ holds only the
+# factory, lib/ holds the implementation.
 
 add_library(qwebgl MODULE
-    ${PLUGIN_HEADERS}
-    ${PLUGIN_SOURCES}
+    qwebglmain.cpp
     )
 
 target_link_libraries(qwebgl PRIVATE
-    # The monitor type the plugin creates and hands out through its native
-    # interface; the hosting application links the same library.
-    qwebglclientmonitor
-    ${QTX}::Core
-    ${QTX}::CorePrivate
+    qwebglcore
+    # QPlatformIntegrationPlugin is declared in a QtGuiPrivate header.
     ${QTX}::Gui
     ${QTX}::GuiPrivate
-    ${QTX}::Network
-    ${QTX}::WebSockets
-    ${QTX}::Quick
-    ${QTX}::EventDispatcherSupport
-    ${QTX}::EventDispatcherSupportPrivate
-    ${QTX}::FontDatabaseSupport
-    ${QTX}::FontDatabaseSupportPrivate
-    ${QTX}::ThemeSupport
-    ${QTX}::ThemeSupportPrivate
     )
 
 # The plugin metadata referenced by Q_PLUGIN_METADATA (webgl.json) is read

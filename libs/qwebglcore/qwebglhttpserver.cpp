@@ -224,8 +224,9 @@ void QWebGLHttpServer::answerClient(QTcpSocket *socket, const QUrl &url)
     {
         answer = QByteArrayLiteral("HTTP/1.0 200 OK \r\n");
         const auto dataSize = QString::number(data.size()).toUtf8();
-        // The served files (index.html, webqt.js) are compiled into the
-        // plugin, so they change whenever libqwebgl.so is updated. Without
+        // The served files (index.html, webqt.js) are compiled into
+        // qwebglcore, so they change whenever libqwebglcore.so is updated.
+        // Without
         // no-store the browser may keep a stale copy of the old client,
         // which then talks an outdated protocol to the new server.
         answer += QByteArrayLiteral("Content-Type: ") + contentType + QByteArrayLiteral("\r\n") +

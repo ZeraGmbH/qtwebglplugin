@@ -44,28 +44,18 @@ target_link_libraries(test_clientmonitor
     qwebglclientmonitor
     )
 
-# Unit test for QWebGLHttpServer, linked directly against the plugin
-# target instead of running through the webgl platform. It instantiates
-# the server standalone (with no websocket server) and exercises the
-# custom-request-device polling over a real loopback socket.
+# Unit test for QWebGLHttpServer, linked directly against the qwebglcore
+# shared library instead of running through the webgl platform. It
+# instantiates the server standalone (with no websocket server) and
+# exercises the custom-request-device polling over a real loopback
+# socket. Linking the shared library (rather than the qwebgl MODULE,
+# which CMake refuses to link to) also brings the :/webgl/ resources
+# along with it, as they now live in qwebglcore.
 add_executable(test_httpserver test_httpserver.cpp)
 add_test(NAME test_httpserver COMMAND test_httpserver)
-target_include_directories(test_httpserver
-    PRIVATE
-    ${CMAKE_CURRENT_BINARY_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin
-    )
-# qwebgl is a MODULE (platform plugin), which CMake refuses to link as a
-# target, so link the built file directly instead. The server's
-# custom-device path uses no websocket-server symbol at runtime (the
-# pointer is null in this test), so only the Qt libraries its code
-# references directly are needed here.
-add_dependencies(test_httpserver qwebgl)
 target_link_libraries(test_httpserver
     PRIVATE
+    qwebglcore
     ${QTX}::Core
-    ${QTX}::Gui
-    ${QTX}::Network
     ${QTX}::Test
-    $<TARGET_FILE:qwebgl>
     )
