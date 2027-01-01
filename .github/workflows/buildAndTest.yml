@@ -41,8 +41,9 @@ jobs:
            -DCMAKE_INSTALL_PREFIX:PATH="$HOME/install/usr" \
            -DCMAKE_INSTALL_SYSCONFDIR="$HOME/install/etc"
            make -j $(getconf _NPROCESSORS_ONLN)
-#      - name: unittest
-#        run: |
-#          cd "$HOME/targetbuild"
-#          ctest -V
+      - name: unittest
+        run: |
+          cd "$HOME/targetbuild"
+          export QT_QPA_PLATFORM=offscreen
+          ctest -V
 
