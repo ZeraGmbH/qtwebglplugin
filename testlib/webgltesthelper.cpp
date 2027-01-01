@@ -114,11 +114,11 @@ bool WebGLTestHelper::start(const QString &sceneFile, quint16 port)
     // explicitly provided QT_PLUGIN_PATH (e.g. from a run configuration)
     // takes precedence.
     QStringList environment = QProcess::systemEnvironment();
+#ifdef WEBGL_PLUGINS_DIR
     const bool hasPluginPath = std::any_of(environment.cbegin(), environment.cend(),
                                            [](const QString &entry) {
-        return entry.startsWith(QLatin1String("QT_PLUGIN_PATH="));
-    });
-#ifdef WEBGL_PLUGINS_DIR
+                                               return entry.startsWith(QLatin1String("QT_PLUGIN_PATH="));
+                                           });
     if (!hasPluginPath) {
         const QString pluginsDir = QString::fromLatin1(WEBGL_PLUGINS_DIR);
         if (QDir(pluginsDir).exists())
@@ -135,9 +135,9 @@ bool WebGLTestHelper::start(const QString &sceneFile, quint16 port)
         return false;
     }
 #if defined(QT_DEBUG)
-    connect(&process, &QProcess::readyReadStandardOutput, [=]() {
+    connect(&process, &QProcess::readyReadStandardOutput, this, [=]() {
         while (process.bytesAvailable())
-            qDebug() << process.pid() << process.readLine();
+            qDebug() << process.processId() << process.readLine();
     });
 #endif // defined(QT_DEBUG)
 
