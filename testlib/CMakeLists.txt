@@ -6,6 +6,8 @@ add_library(webgl-testlib STATIC
     parameters.h
     recordingwindow.h
     recordingwindow.cpp
+    polldevice.h
+    polldevice.cpp
     )
 
 target_include_directories(webgl-testlib PUBLIC

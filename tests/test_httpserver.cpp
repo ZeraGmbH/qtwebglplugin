@@ -1,46 +1,11 @@
 #include "test_httpserver.h"
+#include "polldevice.h"
 #include "qwebglhttpserver.h"
 #include <QCoreApplication>
 #include <QHostAddress>
 #include <QIODevice>
 #include <QSignalSpy>
 #include <QTcpSocket>
-
-#include <cstring>
-
-// Stream-like device: produced data is available until drained.
-// (QBuffer cannot model this: bytesAvailable() is size - position.)
-class PollDevice : public QIODevice
-{
-    Q_OBJECT
-public:
-    void produce(const QByteArray &chunk)
-    {
-        m_data.append(chunk);
-        Q_EMIT readyRead();
-    }
-
-    QByteArray unread() const { return m_data; }
-
-    // Server polls this for new data.
-    qint64 bytesAvailable() const override { return m_data.size(); }
-
-protected:
-    qint64 readData(char *data, qint64 maxSize) override
-    {
-        const auto count = qMin<qint64>(maxSize, m_data.size());
-        if (count > 0) {
-            std::memcpy(data, m_data.constData(), count);
-            m_data.remove(0, count);
-        }
-        return count;
-    }
-    qint64 writeData(const char *, qint64) override { return -1; }
-    bool isSequential() const override { return true; }
-
-private:
-    QByteArray m_data;
-};
 
 void test_httpserver::customDevicePollingStopsOnDisconnect()
 {
@@ -86,5 +51,3 @@ int main(int argc, char *argv[])
     test_httpserver tc;
     return QTest::qExec(&tc, argc, argv);
 }
-
-#include "test_httpserver.moc"
