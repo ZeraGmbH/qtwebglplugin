@@ -21,6 +21,7 @@ class WebGLTestHelper : public QObject
 
 public:
     explicit WebGLTestHelper(QObject *parent = nullptr);
+    ~WebGLTestHelper() override;
 
     // Start the app and connect as a browser would; false on failure.
     bool start(const QString &sceneFile, quint16 port);

@@ -12,7 +12,13 @@ void test_webgl::init()
 {
     QFETCH(QString, scene);
 
-    QVERIFY(helper.start(scene, PORT));
+    // cleanup() is not called when init() fails, so tear down here
+    // too (start() already cleans up after itself on failure; this
+    // covers any child it may have left behind).
+    if (!helper.start(scene, PORT)) {
+        helper.stop();
+        QFAIL("WebGLTestHelper::start() failed");
+    }
 }
 
 void test_webgl::cleanup()

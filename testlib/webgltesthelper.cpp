@@ -71,6 +71,13 @@ WebGLTestHelper::WebGLTestHelper(QObject *parent) :
             this, &WebGLTestHelper::parseTextMessage);
 }
 
+WebGLTestHelper::~WebGLTestHelper()
+{
+    // Belt and braces: cleanup() is not called when init() fails, so a
+    // failed start() must not rely on it alone to kill the child.
+    stop();
+}
+
 bool WebGLTestHelper::start(const QString &sceneFile, quint16 port)
 {
     resetContextState();
@@ -121,10 +128,19 @@ bool WebGLTestHelper::start(const QString &sceneFile, quint16 port)
     process.setEnvironment(environment);
     process.start();
     process.waitForStarted();
+    // Every failure below must kill the child it just launched: a
+    // leaked qmlscene holds the port, so the next test fails the
+    // pre-check above with "already listening" and cascades. (Qt Test
+    // does not call cleanup() when init() fails, so this cannot be
+    // left to cleanup() alone.)
+    const auto fail = [&]() {
+        stop();
+        return false;
+    };
     if (!process.isOpen()) {
         qWarning("WebGLTestHelper::start: cannot start %s: %s",
                  qPrintable(process.program()), qPrintable(process.errorString()));
-        return false;
+        return fail();
     }
 #if defined(QT_DEBUG)
     connect(&process, &QProcess::readyReadStandardOutput, this, [=]() {
@@ -139,7 +155,7 @@ bool WebGLTestHelper::start(const QString &sceneFile, quint16 port)
     while (!tryToConnect(port)) {
         if (!process.isOpen() || startupWait.elapsed() > 5000) {
             qWarning("WebGLTestHelper::start: the application did not open port %d", port);
-            return false;
+            return fail();
         }
         QTest::qWait(50);
     }
@@ -148,7 +164,7 @@ bool WebGLTestHelper::start(const QString &sceneFile, quint16 port)
     QSignalSpy replyFinishedSpy(reply, &QNetworkReply::finished);
     if (!replyFinishedSpy.wait(5000)) {
         qWarning("WebGLTestHelper::start: no answer from the HTTP server on port %d", port);
-        return false;
+        return fail();
     }
     reply->readLine();
     const auto portString = reply->readLine().trimmed();
@@ -159,18 +175,28 @@ bool WebGLTestHelper::start(const QString &sceneFile, quint16 port)
     if (!portOk) {
         qWarning("WebGLTestHelper::start: cannot parse the websocket port from: %s",
                  qPrintable(portString));
-        return false;
+        return fail();
     }
     websocketPort = match.captured(1).toInt();
 
-    return connectToBrowser();
+    if (!connectToBrowser())
+        return fail();
+    return true;
 }
 
 void WebGLTestHelper::stop()
 {
-    webSocket.close();
-    process.kill();
-    process.waitForFinished();
+    // Idempotent: safe with no child, a finished child, or a child
+    // already killed. abort() (not close()) so the socket is gone
+    // before the process is torn down.
+    webSocket.abort();
+    if (process.state() != QProcess::Running)
+        return;
+    process.terminate();
+    if (!process.waitForFinished(3000)) {
+        process.kill();
+        process.waitForFinished(3000);
+    }
 }
 
 bool WebGLTestHelper::reconnect()
