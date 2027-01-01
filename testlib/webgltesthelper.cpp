@@ -15,7 +15,12 @@
 #include <QTest>
 
 #include <algorithm>
+#include <csignal>
 #include <limits>
+
+#if defined(Q_OS_LINUX)
+#include <sys/prctl.h>
+#endif
 
 // Must mirror the server's blocking set exactly (postEventAndQuery() plus
 // swapBuffers): records carry a response id, so divergence desynchronizes
@@ -76,6 +81,18 @@ WebGLTestHelper::~WebGLTestHelper()
     // Belt and braces: cleanup() is not called when init() fails, so a
     // failed start() must not rely on it alone to kill the child.
     stop();
+}
+
+void WebGLTestHelper::ChildProcess::setupChildProcess()
+{
+    QProcess::setupChildProcess();
+#if defined(Q_OS_LINUX)
+    // Runs in the child, after fork and before exec: if the test
+    // process is cancelled or killed, the kernel kills qmlscene too
+    // instead of leaving it orphaned on the test port. Also fires
+    // immediately if the parent is already gone when prctl() runs.
+    prctl(PR_SET_PDEATHSIG, SIGKILL);
+#endif
 }
 
 bool WebGLTestHelper::start(const QString &sceneFile, quint16 port)

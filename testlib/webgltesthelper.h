@@ -140,9 +140,18 @@ private:
     QList<Renderbuffer> renderbuffers;
     Context *currentContext = nullptr;
 
+    // QProcess that dies with this process (Linux: PDEATHSIG set in the
+    // child before exec), so a killed/cancelled test run cannot orphan
+    // qmlscene and hold its port.
+    class ChildProcess : public QProcess
+    {
+    protected:
+        void setupChildProcess() override;
+    };
+
     QNetworkAccessManager manager;
     QWebSocket webSocket;
-    QProcess process;
+    ChildProcess process;
     qintptr websocketPort = 0;
     QElapsedTimer eventClock;
 };
