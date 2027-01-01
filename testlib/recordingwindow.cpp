@@ -1,9 +1,21 @@
 #include "recordingwindow.h"
 
 #include <QTouchEvent>
+#include <QWheelEvent>
 
 bool RecordingWindow::event(QEvent *event)
 {
+    if (event->type() == QEvent::Wheel) {
+        const auto *wheelEvent = static_cast<const QWheelEvent *>(event);
+        WheelRecord record;
+        record.position = wheelEvent->position();
+        record.globalPosition = wheelEvent->globalPosition();
+        record.pixelDelta = wheelEvent->pixelDelta();
+        record.angleDelta = wheelEvent->angleDelta();
+        record.phase = wheelEvent->phase();
+        wheelRecords.append(record);
+        return true;
+    }
     if (event->type() == QEvent::TouchBegin || event->type() == QEvent::TouchUpdate
         || event->type() == QEvent::TouchEnd || event->type() == QEvent::TouchCancel) {
         const auto *touchEvent = static_cast<const QTouchEvent *>(event);
@@ -31,4 +43,5 @@ bool RecordingWindow::event(QEvent *event)
 void RecordingWindow::clearRecords()
 {
     records.clear();
+    wheelRecords.clear();
 }

@@ -9,7 +9,8 @@
 #include <QVector>
 #include <QWindow>
 
-// Records the QTouchEvent(s) QWindowSystemInterface delivers to a window.
+// Records the QTouchEvent(s) and QWheelEvent(s) QWindowSystemInterface
+// delivers to a window.
 class RecordingWindow : public QWindow
 {
 public:
@@ -31,11 +32,24 @@ public:
         QList<TouchPointRecord> touchPoints;
     };
 
+    struct WheelRecord
+    {
+        // Non-deprecated Qt 5.15 accessors only: pos()/globalPos() and
+        // orientation() are deprecated in favour of position()/
+        // globalPosition() and the angleDelta()/pixelDelta() components.
+        QPointF position;
+        QPointF globalPosition;
+        QPoint pixelDelta;
+        QPoint angleDelta;
+        Qt::ScrollPhase phase = Qt::NoScrollPhase;
+    };
+
     bool event(QEvent *event) override;
 
     void clearRecords();
 
     QList<EventRecord> records;
+    QList<WheelRecord> wheelRecords;
 };
 
 #endif // RECORDINGWINDOW_H

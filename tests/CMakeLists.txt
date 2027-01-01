@@ -41,5 +41,6 @@ SETUP_QTESTS(
     test_webgl
     test_clientmonitor
     test_touch
+    test_wheel
     test_httpserver
     )
