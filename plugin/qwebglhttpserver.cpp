@@ -269,17 +269,32 @@ void QWebGLHttpServer::answerClient(QTcpSocket *socket, const QUrl &url)
         QBuffer buffer;
         qGuiApp->windowIcon().pixmap(16, 16).save(&buffer, "png");
         addData(QByteArrayLiteral("image/x-icon"), buffer.data());
-    } else if (auto device = d->customRequestDevices.value(path)) {
+    } else if (const QPointer<QIODevice> device = d->customRequestDevices.value(path)) {
         answer = QByteArrayLiteral("HTTP/1.0 200 OK \r\n"
                                    "Content-Type: text/plain; charset=\"utf-8\"\r\n"
                                    "Connection: Keep.Alive\r\n\r\n") +
                 device->readAll();
-        auto timer = new QTimer(device);
+        // Poll the device and push new data to this client only while the
+        // connection lives. Parent the timer to the socket (not the device)
+        // so it is destroyed together with it in clientDisconnected()'s
+        // deleteLater(), and capture both endpoints as QPointers: the
+        // device may be replaced (deleteLater) and the socket may disconnect
+        // while the timer is still pending. A raw capture would dereference
+        // a freed socket/device on the next timeout.
+        auto *timer = new QTimer(socket);
         timer->setSingleShot(false);
-        connect(timer, &QTimer::timeout, this, [device, socket]() {
+        const QPointer<QTcpSocket> clientSocket(socket);
+        connect(timer, &QTimer::timeout, timer, [device, clientSocket, timer]() {
+            if (!device || !clientSocket
+                    || clientSocket->state() != QTcpSocket::ConnectedState) {
+                timer->stop();
+                return;
+            }
             if (device->bytesAvailable())
-                socket->write(device->readAll());
+                clientSocket->write(device->readAll());
         });
+        connect(socket, &QTcpSocket::disconnected, timer, &QTimer::stop);
+        connect(device.data(), &QObject::destroyed, timer, &QTimer::stop);
         timer->start(1000);
         disconnect = false;
     }
