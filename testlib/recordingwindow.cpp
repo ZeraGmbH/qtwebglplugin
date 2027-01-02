@@ -1,10 +1,25 @@
 #include "recordingwindow.h"
 
+#include <QMouseEvent>
 #include <QTouchEvent>
 #include <QWheelEvent>
 
 bool RecordingWindow::event(QEvent *event)
 {
+    if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonRelease
+        || event->type() == QEvent::MouseButtonDblClick || event->type() == QEvent::MouseMove) {
+        const auto *mouseEvent = static_cast<const QMouseEvent *>(event);
+        MouseRecord record;
+        record.type = event->type();
+        record.localPos = mouseEvent->localPos();
+        record.screenPos = mouseEvent->screenPos();
+        record.button = mouseEvent->button();
+        record.buttons = mouseEvent->buttons();
+        record.modifiers = mouseEvent->modifiers();
+        record.timestamp = mouseEvent->timestamp();
+        mouseRecords.append(record);
+        return true;
+    }
     if (event->type() == QEvent::Wheel) {
         const auto *wheelEvent = static_cast<const QWheelEvent *>(event);
         WheelRecord record;
@@ -44,4 +59,5 @@ void RecordingWindow::clearRecords()
 {
     records.clear();
     wheelRecords.clear();
+    mouseRecords.clear();
 }

@@ -9,8 +9,8 @@
 #include <QVector>
 #include <QWindow>
 
-// Records the QTouchEvent(s) and QWheelEvent(s) QWindowSystemInterface
-// delivers to a window.
+// Records the QTouchEvent(s), QWheelEvent(s) and QMouseEvent(s)
+// QWindowSystemInterface delivers to a window.
 class RecordingWindow : public QWindow
 {
 public:
@@ -44,12 +44,26 @@ public:
         Qt::ScrollPhase phase = Qt::NoScrollPhase;
     };
 
+    struct MouseRecord
+    {
+        // Non-deprecated Qt 5.15 accessors only: localPos()/screenPos()
+        // (not the integer pos()/globalPos()), button()/buttons().
+        QEvent::Type type = QEvent::None;
+        QPointF localPos;
+        QPointF screenPos;
+        Qt::MouseButton button = Qt::NoButton;
+        Qt::MouseButtons buttons = Qt::NoButton;
+        Qt::KeyboardModifiers modifiers = Qt::NoModifier;
+        ulong timestamp = 0;
+    };
+
     bool event(QEvent *event) override;
 
     void clearRecords();
 
     QList<EventRecord> records;
     QList<WheelRecord> wheelRecords;
+    QList<MouseRecord> mouseRecords;
 };
 
 #endif // RECORDINGWINDOW_H

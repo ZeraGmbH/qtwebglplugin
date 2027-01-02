@@ -40,5 +40,6 @@ SETUP_QTESTS(
     test_clientmonitor
     test_touch
     test_wheel
+    test_mouse
     test_httpserver
     )
