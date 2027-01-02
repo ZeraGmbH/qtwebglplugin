@@ -425,7 +425,7 @@ void QWebGLIntegrationPrivate::clientDisconnected(QWebSocket *socket)
 
 // Delay before windows are shown after a client connects, so the
 // browser has a chance to get going. Configurable via
-// QT_WEBGL_CONNECT_DELAY_MS (default 1000); invalid values fall back
+// QT_WEBGL_CONNECT_DELAY_MS (default 100); invalid values fall back
 // to the default. Nothing in the protocol waits for this delay --
 // showFullScreen() is a queued call and makeCurrent() waits for
 // default_context_parameters with its own timeout -- so it is a
@@ -435,10 +435,10 @@ static int connectDelayMs()
     static const int delay = [] {
         const QByteArray env = qgetenv("QT_WEBGL_CONNECT_DELAY_MS");
         if (env.isEmpty())
-            return 1000;
+            return 100;
         bool ok = false;
         const int value = env.toInt(&ok);
-        return ok && value >= 0 ? value : 1000;
+        return ok && value >= 0 ? value : 100;
     }();
     return delay;
 }

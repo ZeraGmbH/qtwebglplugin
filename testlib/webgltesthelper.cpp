@@ -143,7 +143,7 @@ bool WebGLTestHelper::start(const QString &sceneFile, quint16 port)
 #endif
     // The fake browser answers create_canvas immediately, and every
     // render wait polls with QTRY_*; skip the production connect
-    // delay (1000 ms). Respect an explicit value from the test
+    // delay (100 ms). Respect an explicit value from the test
     // process's environment.
     const bool hasConnectDelay = std::any_of(environment.cbegin(), environment.cend(),
                                              [](const QString &entry) {
