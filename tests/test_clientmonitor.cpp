@@ -1,5 +1,6 @@
 #include "test_clientmonitor.h"
 #include "qwebglclientmonitor.h"
+#include "preguiappenvironment.h"
 #include <QtGui/qpa/qplatformnativeinterface.h>
 #include <QDir>
 #include <QJsonDocument>
@@ -64,16 +65,7 @@ void test_clientmonitor::checkClientIpAddresses()
 
 int main(int argc, char *argv[])
 {
-    // In-process as the platform app: env must be set before QGuiApplication.
-    // Port differs from test_webgl's so both can run in parallel.
-    qputenv("QT_QPA_PLATFORM", QByteArrayLiteral("webgl:port=" QT_STRINGIFY(PORT)));
-#ifdef WEBGL_PLUGINS_DIR
-    if (qEnvironmentVariableIsEmpty("QT_PLUGIN_PATH")) {
-        const QString pluginsDir = QString::fromLatin1(WEBGL_PLUGINS_DIR);
-        if (QDir(pluginsDir).exists())
-            qputenv("QT_PLUGIN_PATH", pluginsDir.toLocal8Bit());
-    }
-#endif
+    PreGuiAppEnvironment::setEnvironment(PORT);
     QGuiApplication app(argc, argv);
     test_clientmonitor tc;
     return QTest::qExec(&tc, argc, argv);

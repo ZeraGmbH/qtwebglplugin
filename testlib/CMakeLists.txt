@@ -8,6 +8,7 @@ add_library(webgl-testlib STATIC
     recordingwindow.cpp
     polldevice.h
     polldevice.cpp
+    preguiappenvironment.h preguiappenvironment.cpp
     )
 
 target_include_directories(webgl-testlib PUBLIC

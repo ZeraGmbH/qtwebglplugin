@@ -1,14 +1,11 @@
 #include "test_touch.h"
-
 #include "qwebglintegration_p.h"
 #include "qwebglwindow.h"
+#include "preguiappenvironment.h"
 #include <QtGui/qpa/qwindowsysteminterface.h>
-
 #include <QDir>
 #include <QGuiApplication>
 #include <QJsonArray>
-
-#define PORT 29838
 
 namespace {
 
@@ -268,17 +265,7 @@ void test_touch::touchStartMapsJsonFieldsToTouchPoint()
 
 int main(int argc, char *argv[])
 {
-    // In-process as the platform app: env must be set before QGuiApplication.
-    // Port differs from test_webgl (29836) and test_clientmonitor (29837)
-    // so the tests can run in parallel.
-    qputenv("QT_QPA_PLATFORM", QByteArrayLiteral("webgl:port=" QT_STRINGIFY(PORT)));
-#ifdef WEBGL_PLUGINS_DIR
-    if (qEnvironmentVariableIsEmpty("QT_PLUGIN_PATH")) {
-        const QString pluginsDir = QString::fromLatin1(WEBGL_PLUGINS_DIR);
-        if (QDir(pluginsDir).exists())
-            qputenv("QT_PLUGIN_PATH", pluginsDir.toLocal8Bit());
-    }
-#endif
+    PreGuiAppEnvironment::setEnvironment(29838);
     QGuiApplication app(argc, argv);
     test_touch tc;
     return QTest::qExec(&tc, argc, argv);

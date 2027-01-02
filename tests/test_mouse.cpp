@@ -1,16 +1,11 @@
 #include "test_mouse.h"
-
 #include "qwebglintegration_p.h"
 #include "qwebglwindow.h"
-
+#include "preguiappenvironment.h"
 #include <QDir>
 #include <QGuiApplication>
 #include <QJsonDocument>
 #include <QWebSocket>
-
-#include <algorithm>
-
-#define PORT 29840
 
 void test_mouse::init()
 {
@@ -264,18 +259,7 @@ void test_mouse::mouseMoveWithButtonHeldDeliversMouseMove()
 
 int main(int argc, char *argv[])
 {
-    // In-process as the platform app: env must be set before QGuiApplication.
-    // Port differs from test_webgl (29836), test_clientmonitor (29837),
-    // test_touch (29838) and test_wheel (29839) so the tests can run
-    // in parallel.
-    qputenv("QT_QPA_PLATFORM", QByteArrayLiteral("webgl:port=" QT_STRINGIFY(PORT)));
-#ifdef WEBGL_PLUGINS_DIR
-    if (qEnvironmentVariableIsEmpty("QT_PLUGIN_PATH")) {
-        const QString pluginsDir = QString::fromLatin1(WEBGL_PLUGINS_DIR);
-        if (QDir(pluginsDir).exists())
-            qputenv("QT_PLUGIN_PATH", pluginsDir.toLocal8Bit());
-    }
-#endif
+    PreGuiAppEnvironment::setEnvironment(29840);
     QGuiApplication app(argc, argv);
     test_mouse tc;
     return QTest::qExec(&tc, argc, argv);
