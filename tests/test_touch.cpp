@@ -87,10 +87,11 @@ void test_touch::waitForOneTouchEvent()
 {
     // handleTouchEvent() posts the QTouchEvent; spin the event loop until
     // it arrives (or the timeout fails the test, e.g. when no event is
-    // dispatched at all). QTRY_* failures do not abort, so callers must
-    // bail out on an unexpected record count instead of indexing an
-    // empty record list.
+    // dispatched at all). The trailing QCOMPARE reports the actual vs
+    // expected count and aborts the test function on a mismatch, so
+    // callers can index records.first() safely.
     QTRY_VERIFY_WITH_TIMEOUT(window->records.size() == 1, 2000);
+    QCOMPARE(window->records.size(), 1);
 }
 
 // Qt only delivers Moved/Released/Stationary points for touches that were
@@ -128,10 +129,12 @@ void test_touch::pressDirectly(const QJsonArray &changedTouches)
                                              QWebGLIntegrationPrivate::instance()->touchDevice,
                                              points, Qt::NoModifier);
     waitForOneTouchEvent();
-    if (window->records.size() != 1 || window->records.first().touchPoints.isEmpty())
-        return;
+
     const auto record = window->records.first();
     QCOMPARE(record.type, QEvent::TouchBegin);
+    // One point per pressed touch (callers press one or two), so only
+    // non-emptiness gates the .first() below.
+    QVERIFY(!record.touchPoints.isEmpty());
     for (const auto &point : record.touchPoints)
         QCOMPARE(point.state, Qt::TouchPointPressed);
     lastPressedId = record.touchPoints.first().id;
@@ -142,8 +145,6 @@ void test_touch::touchStartDeliversPressedPoint()
 {
     dispatchTouch(touchObject(QStringLiteral("touchstart"), oneTouch(7, 120, 80), {}));
     waitForOneTouchEvent();
-    if (window->records.size() != 1 || window->records.first().touchPoints.isEmpty())
-        return;
 
     const auto record = window->records.first();
     QCOMPARE(record.type, QEvent::TouchBegin);
@@ -161,8 +162,6 @@ void test_touch::touchEndDeliversReleasedPoint()
 
     dispatchTouch(touchObject(QStringLiteral("touchend"), oneTouch(7, 120, 80), {}));
     waitForOneTouchEvent();
-    if (window->records.size() != 1)
-        return;
 
     const auto record = window->records.first();
     QCOMPARE(record.type, QEvent::TouchEnd);
@@ -179,8 +178,6 @@ void test_touch::touchMoveDeliversMovedPoint()
 
     dispatchTouch(touchObject(QStringLiteral("touchmove"), oneTouch(7, 130, 90), {}));
     waitForOneTouchEvent();
-    if (window->records.size() != 1)
-        return;
 
     const auto record = window->records.first();
     QCOMPARE(record.type, QEvent::TouchUpdate);
@@ -202,8 +199,6 @@ void test_touch::touchMoveIncludesStationaryTouches()
     dispatchTouch(touchObject(QStringLiteral("touchmove"), {},
                               oneTouch(3, 60, 40, /*force=*/0.5)));
     waitForOneTouchEvent();
-    if (window->records.size() != 1)
-        return;
 
     const auto record = window->records.first();
     QCOMPARE(record.type, QEvent::TouchUpdate);
@@ -225,8 +220,6 @@ void test_touch::touchMoveWithChangedAndStationaryTouches()
     dispatchTouch(touchObject(QStringLiteral("touchmove"), oneTouch(7, 130, 90),
                               oneTouch(3, 60, 40, /*force=*/0.5)));
     waitForOneTouchEvent();
-    if (window->records.size() != 1)
-        return;
 
     const auto record = window->records.first();
     QCOMPARE(record.type, QEvent::TouchUpdate);
@@ -247,8 +240,6 @@ void test_touch::touchCancelDeliversTouchCancel()
 
     dispatchTouch(touchObject(QStringLiteral("touchcancel"), oneTouch(7, 120, 80), {}));
     waitForOneTouchEvent();
-    if (window->records.size() != 1)
-        return;
 
     const auto record = window->records.first();
     QCOMPARE(record.type, QEvent::TouchCancel);
@@ -259,10 +250,10 @@ void test_touch::touchStartMapsJsonFieldsToTouchPoint()
 {
     dispatchTouch(touchObject(QStringLiteral("touchstart"), oneTouch(7, 120, 80), {}));
     waitForOneTouchEvent();
-    if (window->records.size() != 1 || window->records.first().touchPoints.isEmpty())
-        return;
 
-    const auto point = window->records.first().touchPoints.first();
+    const auto record = window->records.first();
+    QCOMPARE(record.touchPoints.size(), 1);
+    const auto point = record.touchPoints.first();
     QVERIFY(point.id != -1);
     QCOMPARE(point.state, Qt::TouchPointPressed);
     QCOMPARE(point.pressure, qreal(0.75)); // "force"

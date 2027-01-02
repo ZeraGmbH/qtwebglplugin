@@ -93,18 +93,17 @@ void test_wheel::waitForOneWheelEvent()
 {
     // handleWheelEvent() posts the QWheelEvent; spin the event loop until
     // it arrives (or the timeout fails the test, e.g. when no event is
-    // dispatched at all). QTRY_* failures do not abort, so callers must
-    // bail out on an unexpected record count instead of indexing an
-    // empty record list.
+    // dispatched at all). The trailing QCOMPARE reports the actual vs
+    // expected count and aborts the test function on a mismatch, so
+    // callers can index wheelRecords.first() safely.
     QTRY_VERIFY_WITH_TIMEOUT(window->wheelRecords.size() == 1, 2000);
+    QCOMPARE(window->wheelRecords.size(), 1);
 }
 
 void test_wheel::wheelMessageDeliversVerticalWheelEvent()
 {
     dispatchWheel(wheelObject(/*deltaX=*/0, /*deltaY=*/120));
     waitForOneWheelEvent();
-    if (window->wheelRecords.size() != 1)
-        return;
 
     const auto record = window->wheelRecords.first();
     // layerX/layerY -> local position, clientX/clientY -> global position.
@@ -120,8 +119,6 @@ void test_wheel::wheelMessageDeliversHorizontalWheelEvent()
 {
     dispatchWheel(wheelObject(/*deltaX=*/60, /*deltaY=*/0));
     waitForOneWheelEvent();
-    if (window->wheelRecords.size() != 1)
-        return;
 
     const auto record = window->wheelRecords.first();
     QCOMPARE(record.position, QPointF(120, 80));
@@ -138,8 +135,6 @@ void test_wheel::wheelMessageWithBothDeltasUsesVerticalAxis()
     // other component; pin that behaviour so a change to it is visible.
     dispatchWheel(wheelObject(/*deltaX=*/60, /*deltaY=*/120));
     waitForOneWheelEvent();
-    if (window->wheelRecords.size() != 1)
-        return;
 
     const auto record = window->wheelRecords.first();
     QCOMPARE(record.pixelDelta, QPoint());

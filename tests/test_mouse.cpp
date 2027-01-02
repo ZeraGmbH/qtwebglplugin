@@ -114,8 +114,8 @@ void test_mouse::waitForMouseEvents(int count)
     // Wait for >= count, then drain: a single legacy (type=None)
     // dispatch can synthesize a move plus a press/release, and both
     // may land in the same event-loop turn, so polling for exactly
-    // `count` is racy. Callers must bail out on an unexpected record
-    // count instead of indexing an empty record list.
+    // `count` is racy. The QFAIL below aborts the test function on a
+    // count mismatch, so callers can index the records safely.
     for (int waited = 0; waited < 2000 && window->mouseRecords.size() < count; waited += 10)
         QTest::qWait(10);
     QTest::qWait(100);
@@ -142,8 +142,6 @@ void test_mouse::mouseMoveDeliversMouseMoveEvent()
     dispatchMouse(mouseObject(Qt::NoButton, 120.5, 80.25, 200.75, 160.5,
                               QStringLiteral("1000")));
     waitForMouseEvents(1);
-    if (window->mouseRecords.size() != 1)
-        return;
 
     const auto record = window->mouseRecords.first();
     // layerX/layerY -> local position, clientX/clientY -> global
@@ -163,8 +161,6 @@ void test_mouse::mousePressDeliversMouseButtonPress()
     dispatchMouse(mouseObject(Qt::LeftButton, 120.5, 80.25, 200.75, 160.5,
                               QStringLiteral("1000")));
     waitForMouseEvents(2);
-    if (window->mouseRecords.size() != 2)
-        return;
 
     // The move first carries the previous (NoButton) state...
     const auto move = window->mouseRecords.at(0);
@@ -192,8 +188,6 @@ void test_mouse::mouseRightButtonPressDeliversRightButtonPress()
     dispatchMouse(mouseObject(Qt::RightButton, 120.5, 80.25, 200.75, 160.5,
                               QStringLiteral("1000")));
     waitForMouseEvents(2);
-    if (window->mouseRecords.size() != 2)
-        return;
 
     QCOMPARE(window->mouseRecords.at(0).type, QEvent::MouseMove);
     QCOMPARE(window->mouseRecords.at(0).buttons, Qt::NoButton);
@@ -214,8 +208,6 @@ void test_mouse::mouseClickDeliversPressThenRelease()
     dispatchMouse(mouseObject(Qt::LeftButton, 120.5, 80.25, 200.75, 160.5,
                               QStringLiteral("1000")));
     waitForMouseEvents(2);
-    if (window->mouseRecords.size() != 2)
-        return;
 
     const auto press = window->mouseRecords.at(1);
     QCOMPARE(press.type, QEvent::MouseButtonPress);
@@ -226,8 +218,6 @@ void test_mouse::mouseClickDeliversPressThenRelease()
     dispatchMouse(mouseObject(Qt::NoButton, 130.5, 90.25, 210.75, 170.5,
                               QStringLiteral("1001")));
     waitForMouseEvents(4);
-    if (window->mouseRecords.size() != 4)
-        return;
 
     // The move first carries the previous (LeftButton) state...
     const auto move = window->mouseRecords.at(2);
@@ -254,8 +244,7 @@ void test_mouse::mouseMoveWithButtonHeldDeliversMouseMove()
     dispatchMouse(mouseObject(Qt::LeftButton, 120.5, 80.25, 200.75, 160.5,
                               QStringLiteral("1000")));
     waitForMouseEvents(2);
-    if (window->mouseRecords.size() != 2)
-        return;
+
     window->clearRecords();
 
     // Buttons unchanged (still LeftButton) but position changed: a
@@ -263,8 +252,6 @@ void test_mouse::mouseMoveWithButtonHeldDeliversMouseMove()
     dispatchMouse(mouseObject(Qt::LeftButton, 130.5, 90.25, 210.75, 170.5,
                               QStringLiteral("1002")));
     waitForMouseEvents(1);
-    if (window->mouseRecords.size() != 1)
-        return;
 
     const auto record = window->mouseRecords.first();
     QCOMPARE(record.type, QEvent::MouseMove);
